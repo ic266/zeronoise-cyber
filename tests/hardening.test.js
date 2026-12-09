@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseFeed,boundedText} from "../worker/feeds.js";
+import {parseFeed,boundedText,feeds,collect} from "../worker/feeds.js";
 import {validateSynthesis} from "../worker/gemini.js";
 import worker,{refresh} from "../worker/index.js";
 const now=Date.parse("2026-12-08T00:00:00Z");
@@ -20,3 +20,6 @@ test("API fails closed without storage",async()=>assert.equal((await worker.fetc
 test("API rejects POST",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/intel",{method:"POST"}),{})).status,405));
 test("total failure preserves previous snapshot",async()=>{let wrote=false;await assert.rejects(refresh({NEWS_KV:{put:async()=>{wrote=true;}}},{collectFn:async()=>({items:[],failed:["A"]})}));assert.equal(wrote,false);});
 test("partial failure retains and labels previous reporting",async()=>{let stored;const old={...report,source:"B",url:"https://example.com/b"};await refresh({NEWS_KV:{get:async()=>({updatedAt:new Date(now).toISOString(),items:[old],failed:[],correlations:[]}),put:async(k,v)=>{stored=JSON.parse(v);}}},{collectFn:async()=>({items:[report],failed:["B"]}),synthesizeFn:async()=>null,now});assert.equal(stored.items.find(x=>x.source==="B").retained,true);});
+
+test("15 distinct HTTPS feeds",()=>{assert.equal(feeds.length,15);assert.equal(new Set(feeds.map(x=>x[0])).size,15);assert.equal(new Set(feeds.map(x=>x[1])).size,15);assert.ok(feeds.every(x=>new URL(x[1]).protocol==="https:"));});
+test("expanded collection isolates failures and bounds concurrency",async()=>{let active=0,peak=0;const result=await collect(async url=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,1));active--;if(url===feeds[0][1])return new Response("",{status:503});return new Response(rss.replace("https://example.com/a","https://example.com/"+feeds.findIndex(x=>x[1]===url)));});assert.equal(result.sources.length,15);assert.equal(result.items.length,14);assert.deepEqual(result.failed,[feeds[0][0]]);assert.ok(peak<=5);});

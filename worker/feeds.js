@@ -6,7 +6,16 @@ export const feeds=[
  ["The Hacker News","https://feeds.feedburner.com/TheHackersNews"],
  ["KrebsOnSecurity","https://krebsonsecurity.com/feed/"],
  ["Dark Reading","https://www.darkreading.com/rss.xml"],
- ["WIRED","https://www.wired.com/feed/category/security/latest/rss"]
+ ["WIRED","https://www.wired.com/feed/category/security/latest/rss"],
+ ["BleepingComputer","https://www.bleepingcomputer.com/feed/"],
+ ["The Record","https://therecord.media/feed"],
+ ["CyberScoop","https://cyberscoop.com/feed/"],
+ ["Microsoft Security","https://www.microsoft.com/en-us/security/blog/feed/"],
+ ["Cisco Talos","https://blog.talosintelligence.com/rss/"],
+ ["SANS Internet Storm Center","https://isc.sans.edu/rssfeed.xml"],
+ ["UK NCSC","https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"],
+ ["Schneier on Security","https://www.schneier.com/feed/atom/"],
+ ["AWS Security","https://aws.amazon.com/blogs/security/feed/"]
 ];
 const parser=new XMLParser({ignoreAttributes:false,processEntities:false,parseTagValue:false});
 const list=x=>Array.isArray(x)?x:x?[x]:[];
@@ -48,7 +57,7 @@ export function parseFeed(raw,source,now=Date.now()){
  return items.sort((a,b)=>b.published.localeCompare(a.published)).slice(0,25);
 }
 export async function collect(fetcher=fetch){
- const diagnostics=await Promise.all(feeds.map(async ([source,url])=>{
+ const fetchFeed=async ([source,url])=>{
   const start=Date.now();let stage="fetch",httpStatus=null;
   const finish=(reason,items=[])=>({source,stage,reason,httpStatus,items,elapsedMs:Date.now()-start});
   try{
@@ -67,7 +76,9 @@ export async function collect(fetcher=fetch){
    const reason=e?.name==="TimeoutError"||e?.name==="AbortError"?"timeout":Object.hasOwn(known,e?.message)?known[e.message]:stage+"_error";
    return finish(reason);
   }
- }));
+ };
+ const diagnostics=[];
+ for(let i=0;i<feeds.length;i+=5)diagnostics.push(...await Promise.all(feeds.slice(i,i+5).map(fetchFeed)));
  const sources=diagnostics.map(({items,...d})=>({...d,count:items.length}));
- return {items:dedupe(diagnostics.flatMap(d=>d.items)).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,60),failed:diagnostics.filter(d=>d.reason!=="ok").map(d=>d.source),sources};
+ return {items:dedupe(diagnostics.flatMap(d=>d.items)).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150),failed:diagnostics.filter(d=>d.reason!=="ok").map(d=>d.source),sources};
 }
