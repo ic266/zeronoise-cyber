@@ -22,5 +22,5 @@ export function enrich(x){
  if(!allegation&&official&&excerpt.trim().length>=40){confidence="MODERATE";confidenceReason="Named government or vendor source on its recognized domain with a substantive excerpt. This is source provenance, not independent confirmation of every claim.";}
  if(allegation)confidenceReason="Allegation or preliminary claim; independent corroboration not established.";
  const access=x.publisherAccess==="FREE"||x.publisherAccess==="PAYWALLED"?x.publisherAccess:"UNKNOWN";
- return {...x,severity,confidence,paywall:access,assessment:{method:"rules-v1",severityReason,confidenceReason,severityEvidence,confidenceEvidence:[{url:x.url}],paywallReason:access==="UNKNOWN"?"RSS availability does not establish full-article access.":"Publisher-declared article access metadata; not an independent access test."}};
+ return {...x,severity,confidence,paywall:access,assessment:{method:"rules-v1",severityReason,confidenceReason,severityEvidence,confidenceEvidence:[{url:x.url}],paywallReason:access==="UNKNOWN"?"RSS availability does not establish full-article access.":x.publisherAccessReason||"Publisher-declared article access metadata; not an independent access test."}};
 }
