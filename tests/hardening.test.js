@@ -21,6 +21,13 @@ test("global brief requires a distinct takeaway",()=>{
 });
 test("API fails closed without storage",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/health"),{})).status,503));
 test("API rejects POST",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/intel",{method:"POST"}),{})).status,405));
+test("retired analyst endpoint and legacy briefs are unavailable to readers",async()=>{
+ const env={NEWS_KV:{get:async()=>({updatedAt:new Date(now).toISOString(),items:[report],failed:[],correlations:[],briefs:{old:"private cached brief"}})}};
+ assert.equal((await worker.fetch(new Request("https://example.com/api/analyst"),env)).status,404);
+ const response=await worker.fetch(new Request("https://example.com/api/intel"),env);
+ assert.equal(response.status,200);
+ assert.equal(Object.hasOwn(await response.json(),"briefs"),false);
+});
 test("total failure preserves previous snapshot",async()=>{let wrote=false;await assert.rejects(refresh({NEWS_KV:{put:async()=>{wrote=true;}}},{collectFn:async()=>({items:[],failed:["A"]})}));assert.equal(wrote,false);});
 test("partial failure retains and labels previous reporting",async()=>{let stored;const old={...report,source:"B",url:"https://example.com/b"};await refresh({NEWS_KV:{get:async()=>({updatedAt:new Date(now).toISOString(),items:[old],failed:[],correlations:[]}),put:async(k,v)=>{stored=JSON.parse(v);}}},{collectFn:async()=>({items:[report],failed:["B"]}),synthesizeFn:async()=>null,now});assert.equal(stored.items.find(x=>x.source==="B").retained,true);});
 
