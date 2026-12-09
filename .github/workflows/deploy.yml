@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zeronoise-production-${{ github.event_name == 'schedule' && 'feed-cache' || 'deploy' }}
+  group: zeronoise-production-${{ github.event_name == 'schedule' && 'article-access' || 'deploy' }}
   cancel-in-progress: false
 jobs:
   deploy:
@@ -31,9 +31,6 @@ jobs:
       - run: npm test
       - run: npx wrangler deploy --dry-run
       - run: npm audit --audit-level=high
-      - name: Cache subscription headlines
-        continue-on-error: true
-        run: node scripts/cache-headline-feeds.js
       - name: Deploy if credentials configured
         shell: bash
         run: |
@@ -47,7 +44,7 @@ jobs:
       - name: Verify article access
         continue-on-error: true
         run: node scripts/cache-article-access.js
-  cache-headlines:
+  verify-article-access:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     environment: production
@@ -60,7 +57,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
-      - run: node scripts/cache-headline-feeds.js
       - name: Verify article access
-        if: ${{ !cancelled() }}
         run: node scripts/cache-article-access.js

@@ -3,8 +3,8 @@ import {dayKey,archiveDates,archiveSnapshot} from "../worker/archive.js";
 import {selectEvidence,synthesize} from "../worker/gemini.js";
 import {correlate} from "../worker/intelligence.js";
 import {refresh} from "../worker/index.js";
-const a={title:"CVE-2026-1234",excerpt:"APT29 observed",url:"https://example.com/a",source:"A",topic:"Vulnerabilities",published:"2026-12-09T00:00:00Z"};
-const b={...a,url:"https://example.org/b",source:"B",topic:"Cyber Intel"};
+const a={title:"CVE-2026-1234",excerpt:"APT29 observed",url:"https://example.com/a",source:"CISA",publisherAccess:"FREE",topic:"Vulnerabilities",published:"2026-12-09T00:00:00Z"};
+const b={...a,url:"https://example.org/b",source:"Microsoft Security",topic:"Cyber Intel"};
 test("correlation includes excerpt actor identifiers",()=>assert.ok(correlate([a,b]).some(x=>x.identifier==="APT29")));
 test("invalid archive keys rejected",()=>{assert.equal(dayKey("../snapshot"),null);assert.equal(dayKey("2026-02-30"),null);assert.equal(archiveDates().length,30);});
 test("archive merges and deduplicates",async()=>{let saved;const kv={get:async()=>({items:[a]}),put:async(k,v,o)=>{saved=JSON.parse(v);assert.equal(o.expirationTtl,30*86400);}};await archiveSnapshot(kv,{items:[a,b],updatedAt:a.published},Date.parse(a.published));assert.equal(saved.items.length,2);});
@@ -26,15 +26,25 @@ test("refresh uses a validated Workers AI brief after Gemini fails",async t=>{
  assert.equal(diagnostics.gemini,"unavailable");
  assert.equal(diagnostics.synthesisProvider,"workers_ai");
  assert.equal(Object.hasOwn(snapshot,"briefs"),false);
- assert.deepEqual(snapshot.synthesis,{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",watch:"Look for revisions to the advisory.",evidence:[a.url]},topics:[],generatedAt:new Date(a.published).toISOString()});
+ assert.deepEqual(snapshot.synthesis,{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",watch:"Look for revisions to the advisory.",evidence:[a.url]},topics:[],generatedAt:new Date(a.published).toISOString(),openSourcesOnly:true});
 });
 
 test("a failed generation keeps the previous brief and its original timestamp",async()=>{
- const previous={updatedAt:a.published,items:[a],failed:[],correlations:[],synthesis:{global:{summary:"Earlier brief",evidence:[a.url]},topics:[]}};
+ const previous={updatedAt:a.published,items:[a],failed:[],correlations:[],synthesis:{global:{summary:"Earlier brief",evidence:[a.url]},topics:[],openSourcesOnly:true}};
  const env={NEWS_KV:{get:async()=>previous,put:async()=>{}}};
- const snapshot=await refresh(env,{now:Date.parse(a.published)+7200000,collectFn:async()=>({items:[b],failed:[]}),synthesizeFn:async()=>null});
+ const snapshot=await refresh(env,{now:Date.parse(a.published)+7200000,collectFn:async()=>({items:[b,a],failed:[]}),synthesizeFn:async()=>null});
  assert.equal(snapshot.items[0].url,b.url);
  assert.deepEqual(snapshot.synthesis,{...previous.synthesis,generatedAt:a.published,retained:true});
+});
+
+test("a new brief receives only open reports from active sources",async()=>{
+ const unknown={...b,publisherAccess:"UNKNOWN"};
+ const removed={...a,source:"404 Media",url:"https://www.404media.co/example/"};
+ const env={NEWS_KV:{get:async()=>null,put:async()=>{}}};
+ await refresh(env,{
+  collectFn:async()=>({items:[a,unknown,removed],failed:[]}),
+  synthesizeFn:async items=>{assert.deepEqual(items.map(item=>item.url),[a.url]);return null;},
+ });
 });
 
 test("an incomplete Gemini brief can fall back, but a content block does not",async t=>{

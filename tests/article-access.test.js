@@ -24,10 +24,15 @@ test("a public article body can establish access while previews and hidden bodie
  assert.equal(await checkArticleAccess(hackerNews,page(`<div id="articlebody">${paragraphs}</div><a>Subscribe to continue reading</a>`)),null);
 });
 
-test("the public feed and archive use matching access checks without overwriting publisher labels",async()=>{
+test("the public feed and archive show only verified open reports from active sources",async()=>{
  const paid={...wired,url:"https://www.wired.com/story/paid/",paywall:"PAYWALLED"};
- const items=[wired,hackerNews,paid];
- const snapshot={updatedAt:new Date().toISOString(),items,failed:[],correlations:[]};
+ const former={source:"404 Media",url:"https://www.404media.co/old/",paywall:"FREE"};
+ const items=[wired,hackerNews,paid,former];
+ const snapshot={updatedAt:new Date().toISOString(),items,failed:[former.source],
+  sources:[{source:wired.source},{source:former.source}],
+  correlations:[{identifier:"CVE-2026-1234",evidence:[{url:wired.url},{url:paid.url}]}],
+  synthesis:{global:{summary:"Legacy coverage",evidence:[wired.url]}},
+ };
  const checks={
   [wired.url]:{source:wired.source,access:"FREE",reason:"Article metadata."},
   [hackerNews.url]:{source:"Different publisher",access:"FREE",reason:"Unrelated check."},
@@ -38,7 +43,13 @@ test("the public feed and archive use matching access checks without overwriting
   const response=await worker.fetch(new Request("https://example.com"+path),env);
   assert.equal(response.status,200);
   const data=await response.json();
-  assert.deepEqual(data.items.map(item=>item.paywall),["FREE","UNKNOWN","PAYWALLED"]);
+  assert.deepEqual(data.items.map(item=>item.url),[wired.url]);
   assert.equal(data.items[0].assessment.paywallReason,"Article metadata.");
+  if(path==="/api/intel"){
+   assert.deepEqual(data.failed,[]);
+   assert.deepEqual(data.sources,[{source:wired.source}]);
+   assert.deepEqual(data.correlations,[]);
+   assert.equal(data.synthesis,null);
+  }
  }
 });

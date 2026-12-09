@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseFeed,boundedText,feeds,collect,indexedFeedKey} from "../worker/feeds.js";
+import {parseFeed,boundedText,feeds,collect} from "../worker/feeds.js";
 import {validateSynthesis} from "../worker/gemini.js";
 import worker,{refresh} from "../worker/index.js";
 const now=Date.parse("2026-12-08T00:00:00Z");
@@ -32,51 +32,28 @@ test("retired analyst endpoint and legacy briefs are unavailable to readers",asy
 test("total failure preserves previous snapshot",async()=>{let wrote=false;await assert.rejects(refresh({NEWS_KV:{put:async()=>{wrote=true;}}},{collectFn:async()=>({items:[],failed:["A"]})}));assert.equal(wrote,false);});
 test("partial failure retains and labels previous reporting",async()=>{let stored;const old={...report,source:"B",url:"https://example.com/b"};await refresh({NEWS_KV:{get:async()=>({updatedAt:new Date(now).toISOString(),items:[old],failed:[],correlations:[]}),put:async(k,v)=>{stored=JSON.parse(v);}}},{collectFn:async()=>({items:[report],failed:["B"]}),synthesizeFn:async()=>null,now});assert.equal(stored.items.find(x=>x.source==="B").retained,true);});
 
-test("18 distinct HTTPS feeds",()=>{assert.equal(feeds.length,18);assert.equal(new Set(feeds.map(x=>x[0])).size,18);assert.equal(new Set(feeds.map(x=>x[1])).size,18);assert.ok(feeds.every(x=>new URL(x[1]).protocol==="https:"));});
-
-test("expanded collection isolates failures, bounds concurrency and preserves access labels through refresh",async()=>{
- let active=0,peak=0;
- const published=new Date().toISOString();
- const row=(title,url,metadata="")=>`<item><title>${title}</title><link>${url}</link><pubDate>${published}</pubDate>${metadata}</item>`;
- const feed=(rows)=>new Response("<rss><channel>"+rows.join("")+"</channel></rss>");
- const cache={get:async key=>{
-  assert.equal(key,indexedFeedKey("WSJ Pro Cybersecurity"));
-  return feed([
-   row("Security article - WSJ","https://news.google.com/rss/articles/wsj",'<source url="https://www.wsj.com">WSJ</source>'),
-   row("Wrong publisher","https://news.google.com/rss/articles/wrong",'<source url="https://example.com">Other</source>'),
-  ]).text();
- }};
- const collectFn=()=>collect(async url=>{
-  active++;peak=Math.max(peak,active);
-  await new Promise(r=>setTimeout(r,1));
-  active--;
-  const index=feeds.findIndex(entry=>entry[1]===url);
-  const source=feeds[index]?.[0];
-  if(index===0)return new Response("",{status:503});
-  if(source==="WSJ Pro Cybersecurity")return new Response("",{status:503});
-  if(source==="POLITICO Pro Cybersecurity")return feed([
-   row("Article | Cyber policy - POLITICO Pro","https://news.google.com/rss/articles/politico",'<source url="https://subscriber.politicopro.com">POLITICO Pro</source>'),
-   row("Article | Budget outlook - POLITICO Pro","https://news.google.com/rss/articles/budget",'<source url="https://subscriber.politicopro.com">POLITICO Pro</source>'),
-  ]);
-  if(source==="404 Media")return feed(["public","members","paid","unavailable"].map(access=>row(access,"https://www.404media.co/"+access+"/")));
-  if(index!==-1)return feed([row("News","https://example.com/"+index)]);
-  const visibility=new URL(url).pathname.split("/")[1];
-  if(visibility==="unavailable")return new Response("",{status:403});
-  return new Response('<article class="post post-access-'+visibility+'"></article>');
- },cache);
- const snapshot=await refresh({NEWS_KV:{get:async()=>null,put:async()=>{}}},{collectFn,synthesizeFn:async()=>null});
- assert.equal(snapshot.sources.length,18);
- assert.equal(snapshot.items.length,20);
- assert.deepEqual(snapshot.failed,["CISA"]);
- assert.ok(peak<=5);
- for(const source of ["WSJ Pro Cybersecurity","POLITICO Pro Cybersecurity"]){
-  const items=snapshot.items.filter(item=>item.source===source);
-  assert.equal(items.length,1);
-  assert.equal(items[0].paywall,"PAYWALLED");
-  assert.match(items[0].assessment.paywallReason,/inferred/);
+test("15 distinct HTTPS feeds exclude the removed publishers",()=>{
+ assert.equal(feeds.length,15);
+ assert.equal(new Set(feeds.map(x=>x[0])).size,15);
+ assert.equal(new Set(feeds.map(x=>x[1])).size,15);
+ assert.ok(feeds.every(x=>new URL(x[1]).protocol==="https:"));
+ for(const name of ["404 Media","WSJ Pro Cybersecurity","POLITICO Pro Cybersecurity"]){
+  assert.ok(!feeds.some(([source])=>source===name));
  }
- const media=snapshot.items.filter(item=>item.source==="404 Media");
- assert.deepEqual(Object.fromEntries(media.map(item=>[item.title,item.paywall])),{
-  public:"FREE",members:"FREE",paid:"PAYWALLED",unavailable:"UNKNOWN",
+});
+
+test("collection isolates feed failures and bounds concurrency",async()=>{
+ let active=0,peak=0;
+ const result=await collect(async url=>{
+  active++;peak=Math.max(peak,active);
+  await new Promise(resolve=>setTimeout(resolve,1));
+  active--;
+  const index=feeds.findIndex(([,feedUrl])=>feedUrl===url);
+  if(index===0)return new Response("",{status:503});
+  return new Response(rss.replace("https://example.com/a","https://example.com/"+index));
  });
+ assert.equal(result.sources.length,15);
+ assert.equal(result.items.length,14);
+ assert.deepEqual(result.failed,["CISA"]);
+ assert.ok(peak<=5);
 });
