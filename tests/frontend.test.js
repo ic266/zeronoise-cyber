@@ -2,6 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {build} from "esbuild";
 import {excerptText} from "../frontend/excerpts.js";
+import {reportEvidence} from "../frontend/report-evidence.js";
+
+test("report evidence distinguishes provenance, shared CVEs, and preliminary claims", () => {
+  const articles=[
+    {source:"CISA",url:"https://www.cisa.gov/one",title:"CVE-2026-1234"},
+    {source:"Publisher A",url:"https://a.example/two",title:"CVE-2026-1234 and APT29"},
+    {source:"Publisher C",url:"https://c.example/three",title:"CVE-2026-1234",status:"ALLEGATION"},
+    {source:"CISA",url:"https://example.com/four",title:"APT29"},
+  ];
+  const evidence=reportEvidence(articles);
+  assert.deepEqual(articles.map(item=>evidence.get(item.url).label),["Official source","Related CVE coverage","Preliminary claim","Publisher report"]);
+  assert.equal(evidence.get(articles[1].url).detail,"2 publishers in this snapshot mention CVE-2026-1234.");
+});
 
 test("source excerpts display punctuation and remove escaped feed markup", () => {
   assert.equal(excerptText("Microsoft &#8216;NemesIIS&#8217;"), "Microsoft ‘NemesIIS’");

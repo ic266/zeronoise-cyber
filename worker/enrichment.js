@@ -1,13 +1,13 @@
 // Conservative, source-attributed assessments; not independent verification.
 const primaryHosts = {"CISA":"cisa.gov","UK NCSC":"ncsc.gov.uk","Microsoft Security":"microsoft.com","Cisco Talos":"talosintelligence.com","AWS Security":"amazon.com"};
-function primary(x){
+export function isOfficialSource(x){
  try{const u=new URL(x.url), h=primaryHosts[x.source];return !!h&&u.protocol==="https:"&&!u.username&&!u.password&&(u.hostname===h||u.hostname.endsWith("."+h));}catch{return false;}
 }
 export function enrich(x){
  const title=String(x.title??""), excerpt=String(x.excerpt??"");
  const text=title+" "+excerpt;
  const allegation=x.status==="ALLEGATION"||/\b(alleged|allegedly|unconfirmed|rumou?r|purported|claims? to|claims? that|reportedly)\b/i.test(text);
- const official=primary(x);
+ const official=isOfficialSource(x);
  let severity="UNKNOWN",severityReason="No unambiguous CVSS base score in the supplied report.",severityEvidence=[];
  // Only use explicitly identified CVSS base scores; do not infer scores from alarming language.
  const matches=[...text.matchAll(/\bCVSS(?:\s+v?[234](?:\.\d)?)?\s+(?:base\s+)?score\s*(?:of\s+|[:=]\s*)?(\d+(?:\.\d+)?)(?![\d.])/gi)];
