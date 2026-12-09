@@ -1,6 +1,9 @@
 name = "z"
 main = "worker/index.js"
 compatibility_date = "2026-01-01"
+[build]
+command = "npm run build:frontend"
+watch_dir = "frontend"
 [assets]
 directory = "./public"
 binding = "ASSETS"
