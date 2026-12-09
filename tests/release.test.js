@@ -1,0 +1,15 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {evidenceFor,validateAnswer,buildBriefs,questions} from "../worker/analyst.js";
+import {dayKey,archiveDates,archiveSnapshot} from "../worker/archive.js";
+import {selectEvidence} from "../worker/gemini.js";
+import {correlate} from "../worker/intelligence.js";
+const a={title:"CVE-2026-1234",excerpt:"APT29 observed",url:"https://example.com/a",source:"A",topic:"Vulnerabilities",published:"2026-12-09T00:00:00Z"};
+const b={...a,url:"https://example.org/b",source:"B",topic:"Cyber Intel"};
+test("reject fabricated citation IDs",()=>assert.equal(validateAnswer({answer:"x",ids:[9]},[a]),null));
+test("valid citations resolved to supplied URLs",()=>assert.equal(validateAnswer({answer:"x",ids:[0]},[a]).evidence[0].url,a.url));
+test("correlation includes excerpt actor identifiers",()=>assert.ok(correlate([a,b]).some(x=>x.identifier==="APT29")));
+test("related evidence excludes unrelated articles",()=>assert.equal(evidenceFor(a,[a,b,{...a,url:"https://other.com"}],correlate([a,b])).length,2));
+test("brief generation bounded and cached",async()=>{let calls=0;const ask=async()=>{calls++;return {answer:"x",evidence:[],ai:true};};const items=[a,b,{...a,url:"https://third.com"}];const out=await buildBriefs(items,[],{}, {},ask);assert.equal(calls,2*questions.length);await buildBriefs(items,[],{},out,ask);assert.equal(calls,3*questions.length);});
+test("invalid archive keys rejected",()=>{assert.equal(dayKey("../snapshot"),null);assert.equal(dayKey("2026-02-30"),null);assert.equal(archiveDates().length,30);});
+test("archive merges and deduplicates",async()=>{let saved;const kv={get:async()=>({items:[a]}),put:async(k,v,o)=>{saved=JSON.parse(v);assert.equal(o.expirationTtl,30*86400);}};await archiveSnapshot(kv,{items:[a,b],updatedAt:a.published},Date.parse(a.published));assert.equal(saved.items.length,2);});
+test("synthesis balances topics",()=>assert.equal(selectEvidence([a,a,a,b],2)[1].topic,b.topic));

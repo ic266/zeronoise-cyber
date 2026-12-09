@@ -51,7 +51,9 @@ export function parseFeed(raw,source,now=Date.now()){
  const link=safeUrl(alt?.["@_href"]??scalar(links[0]));
  const date=new Date(scalar(x.pubDate??x.published??x.updated));
  if(!title||!link||!Number.isFinite(date.getTime())||date.getTime()>now+300000)return null;
- return {source,title,url:link,published:date.toISOString(),excerpt:clean(scalar(x.description??x.summary),700),topic:topic(title),status:classify(title),confidence:"UNVERIFIED",paywall:"UNKNOWN"};
+ const rights=x["schema:isAccessibleForFree"];const access=scalar(rights).trim().toLowerCase();
+ const publisherAccess=access==="true"?"FREE":access==="false"?"PAYWALLED":"UNKNOWN";
+ return {publisherAccess,source,title,url:link,published:date.toISOString(),excerpt:clean(scalar(x.description??x.summary),700),topic:topic(title),status:classify(title),confidence:"UNVERIFIED",paywall:"UNKNOWN"};
  }).filter(Boolean);
  if(!items.length)throw Error("No valid entries");
  return items.sort((a,b)=>b.published.localeCompare(a.published)).slice(0,25);
