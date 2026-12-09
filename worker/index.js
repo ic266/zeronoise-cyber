@@ -18,8 +18,10 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  const retained=validSnapshot(previous)?previous.items.filter(x=>failed.includes(x.source)&&Date.parse(x.published)>=now-7*86400000).map(x=>({...x,retained:true})):[];
  const combined=dedupe([...items,...retained]).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,60);
  diagnostics.stage="synthesis";
- let synthesis=null;try{synthesis=await synthesizeFn(items,env);}catch{console.error("Synthesis failed");}
- diagnostics.gemini=synthesis?"ready":env.GEMINI_API_KEY?"unavailable":"not_configured";
+ const geminiKey=env.GEMINI_API_KEY||env.Gemini_API_key;
+ const synthesisEnv=geminiKey===env.GEMINI_API_KEY?env:{...env,GEMINI_API_KEY:geminiKey};
+ let synthesis=null;try{synthesis=await synthesizeFn(items,synthesisEnv);}catch{console.error("Synthesis failed");}
+ diagnostics.gemini=synthesis?"ready":geminiKey?"unavailable":"not_configured";
  diagnostics.stage="processing";
  const snapshot={updatedAt:new Date(now).toISOString(),items:combined,failed,correlations:correlate(items),synthesis};
  diagnostics.stage="kv_write";
@@ -45,7 +47,7 @@ async function runRefresh(env,trigger){
   const start=Date.now(),diagnostics={};
   try{
    const snapshot=await refresh(env,{diagnostics});
-   console.log(JSON.stringify({event:"refresh_success",trigger,updatedAt:snapshot.updatedAt,items:snapshot.items.length,failed:snapshot.failed,gemini:snapshot.synthesis?"ready":env.GEMINI_API_KEY?"unavailable":"not_configured"}));
+   console.log(JSON.stringify({event:"refresh_success",trigger,updatedAt:snapshot.updatedAt,items:snapshot.items.length,failed:snapshot.failed,gemini:diagnostics.gemini}));
    diagnostics.elapsedMs=Date.now()-start;
    console.log(JSON.stringify({event:"refresh_diagnostics",trigger,...diagnostics}));
    return {snapshot,diagnostics};
@@ -68,7 +70,7 @@ export default {
   if(!env.NEWS_KV)return json({error:"Intelligence storage not configured"},503);
   try{
    const {snapshot,diagnostics}=await runRefresh(env,"manual");
-   return json({status:snapshot.failed.length||!snapshot.synthesis?"degraded":"ready",updatedAt:snapshot.updatedAt,items:snapshot.items.length,failed:snapshot.failed,gemini:snapshot.synthesis?"ready":env.GEMINI_API_KEY?"unavailable":"not_configured",diagnostics});
+   return json({status:snapshot.failed.length||!snapshot.synthesis?"degraded":"ready",updatedAt:snapshot.updatedAt,items:snapshot.items.length,failed:snapshot.failed,gemini:diagnostics.gemini,diagnostics});
   }catch(e){return json({error:"Refresh failed; previous snapshot preserved",diagnostics:e.diagnostics??{reason:"refresh_error"}},503);}
  }
  if(request.method!=="GET")return json({error:"Method not allowed"},405,{allow:"GET"});
