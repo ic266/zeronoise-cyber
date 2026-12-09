@@ -6,9 +6,9 @@ Zero Noise is a small public dashboard for people who follow cybersecurity news.
 
 ## What it does
 
-- A Cloudflare Worker checks 15 RSS feeds every two hours and removes duplicate items. The public dashboard shows articles verified as free to read.
+- A Cloudflare Worker checks 15 RSS feeds every two hours and removes duplicate items. The public dashboard groups reports by topic.
 - The latest usable snapshot is stored in Workers KV. The dashboard shows when it was refreshed and whether any sources failed.
-- Reports that mention the same CVE are grouped together. If Gemini is configured, Zero Noise also adds a short AI-assisted briefing with links to the source reporting.
+- Reports that mention the same CVE are grouped together. Each feed refresh builds a threat brief with links to the source reporting. Workers AI generates the brief, with Gemini available as a secondary provider.
 - The dashboard is available without an account. Refreshing it by hand requires Cloudflare Access and an admin token.
 
 ## Sources
@@ -31,4 +31,4 @@ The [deployment and operations guide](docs/deployment.md) covers redeployment, p
 
 ## A few limits
 
-Zero Noise uses publisher access declarations and checks of public article pages. The AI-assisted briefing draws on the verified open articles. Follow the original links to read the full reporting.
+Zero Noise publishes reports from its configured sources. It uses a source digest when AI providers are unavailable. Follow the original links to read the full reporting.

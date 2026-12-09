@@ -4,7 +4,7 @@ import {parseFeed,boundedText,feeds,collect} from "../worker/feeds.js";
 import {validateSynthesis} from "../worker/gemini.js";
 import worker,{refresh} from "../worker/index.js";
 const now=Date.parse("2026-12-08T00:00:00Z");
-const report={title:"CVE-2026-1234",source:"A",url:"https://example.com/a",published:new Date(now).toISOString(),topic:"Vulnerabilities"};
+const report={title:"CVE-2026-1234",source:"CISA",url:"https://example.com/a",published:new Date(now).toISOString(),topic:"Vulnerabilities"};
 const rss='<rss><channel><item><title>News</title><link>https://example.com/a</link><pubDate>2026-12-07T00:00:00Z</pubDate></item></channel></rss>';
 test("valid RSS",()=>assert.equal(parseFeed(rss,"A",now).length,1));
 test("reject DTD",()=>assert.throws(()=>parseFeed("<!DOCTYPE rss>"+rss,"A",now)));
@@ -30,7 +30,7 @@ test("retired analyst endpoint and legacy briefs are unavailable to readers",asy
  assert.equal(Object.hasOwn(await response.json(),"briefs"),false);
 });
 test("total failure preserves previous snapshot",async()=>{let wrote=false;await assert.rejects(refresh({NEWS_KV:{put:async()=>{wrote=true;}}},{collectFn:async()=>({items:[],failed:["A"]})}));assert.equal(wrote,false);});
-test("partial failure retains and labels previous reporting",async()=>{let stored;const old={...report,source:"B",url:"https://example.com/b"};await refresh({NEWS_KV:{get:async()=>({updatedAt:new Date(now).toISOString(),items:[old],failed:[],correlations:[]}),put:async(k,v)=>{stored=JSON.parse(v);}}},{collectFn:async()=>({items:[report],failed:["B"]}),synthesizeFn:async()=>null,now});assert.equal(stored.items.find(x=>x.source==="B").retained,true);});
+test("partial failure retains and labels previous reporting",async()=>{let stored;const old={...report,source:"Microsoft Security",url:"https://example.com/b"};await refresh({NEWS_KV:{get:async()=>({updatedAt:new Date(now).toISOString(),items:[old],failed:[],correlations:[]}),put:async(k,v)=>{stored=JSON.parse(v);}}},{collectFn:async()=>({items:[report],failed:["Microsoft Security"]}),synthesizeFn:async()=>null,now});assert.equal(stored.items.find(x=>x.source==="Microsoft Security").retained,true);});
 
 test("15 distinct HTTPS feeds exclude the removed publishers",()=>{
  assert.equal(feeds.length,15);

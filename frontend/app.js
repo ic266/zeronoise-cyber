@@ -2,17 +2,85 @@ import {initGlobe} from "./globe.js";
 import {reportEvidence} from "./report-evidence.js";
 import {excerptText} from "./excerpts.js";
 import {decodeHTMLStrict as articleTitle} from "entities/decode";
-import {topic as classifyTopic} from "./topics.js";
+import {groupReportsByTopic,reportTopics,topic as classifyTopic} from "./topics.js";
 const by=id=>document.getElementById(id), make=(tag,value,parent,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;};
 const link=(url,label,parent)=>{try{const u=new URL(url);if(u.protocol!=="https:"||u.username||u.password)return;const a=make("a",label,parent);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}catch{}};
-const topics=["All","Threats & Breaches","Cyber Intel","Vulnerabilities","Investigations","Enterprise Sec","Policy & Privacy","Other"];
+const topics=["All",...reportTopics];
 let snapshot,evidenceByUrl,selected="All";
 const category=x=>topics.includes(x.topic)&&x.topic!=="All"&&x.topic!=="Other"?x.topic:classifyTopic(x.title+" "+excerptText(x.excerpt));
 function buttons(id,values,current,select){const root=by(id);for(const v of values){const b=make("button",id==="topics"?v.toUpperCase():v,root);b.type="button";b.setAttribute("aria-pressed",String(v===current));b.onclick=()=>{select(v);for(const el of root.children)el.setAttribute("aria-pressed",String(el===b));render();};}}
 buttons("topics",topics,selected,v=>selected=v);
-function filtered(){const q=by("search").value.trim().toLowerCase();return snapshot.items.filter(x=>(selected==="All"||category(x)===selected)&&(!by("source").value||x.source===by("source").value)&&(!by("report-evidence").value||evidenceByUrl.get(x.url).label===by("report-evidence").value)&&(!by("filter").value||x.status===by("filter").value)&&[articleTitle(x.title),x.source,excerptText(x.excerpt),category(x)].join(" ").toLowerCase().includes(q)).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));}
-function renderSynthesis(){const root=by("synthesis");root.replaceChildren();root.hidden=selected!=="All";if(root.hidden)return;make("div","SO WHAT? // GLOBAL THREAT SYNTHESIS",root,"synthesis-head");const body=make("div","",root,"synthesis-body");const s=snapshot.synthesis?.global;if(s){for(const [label,value] of [["Key developments",s.summary],["Defender priorities",s.implications],["What to watch",s.watch]]){if(!value)continue;const paragraph=make("p","",body);make("strong",label+". ",paragraph);paragraph.append(value);}const e=make("div","",body,"evidence");for(const u of s.evidence||[]){const article=snapshot.items.find(x=>x.url===u);link(u,article?.source||"Supporting report",e);}const note=snapshot.synthesis.retained?"AI-assisted · Last successful brief, "+new Date(snapshot.synthesis.generatedAt).toUTCString():"AI-assisted · Based on the full snapshot";make("small",note,body,"date");}else make("p","No AI-assisted synthesis available in the current snapshot. Review the source reports below.",body);}
-function render(){if(!snapshot)return;renderSynthesis();const rows=filtered(),out=by("items");out.replaceChildren();by("count").textContent=rows.length+" reports · Newest first";for(const x of rows){const card=make("article","",out,"story");const meta=make("div","",card,"meta");make("span","Topic: "+category(x),meta);make("h3",articleTitle(x.title),card);make("div","Source excerpt: "+(excerptText(x.excerpt)||"No excerpt supplied."),card,"excerpt");const evidence=evidenceByUrl.get(x.url);const basis=make("div","",card,"report-evidence");make("strong",evidence.label,basis);basis.append(" · "+evidence.detail);make("div",new Date(x.published).toLocaleString()+(x.retained?" · Previous snapshot":""),card,"date");const a=make("div","",card,"actions");make("span",x.source,a,"source");link(x.url,"Source ↗",a);}if(!rows.length)make("p","No matching reports. Adjust your filters.",out);const c=by("correlations");c.replaceChildren();const urls=new Set(rows.map(x=>x.url));for(const x of snapshot.correlations||[]){if(!x.evidence.some(e=>urls.has(e.url)))continue;const a=make("article","",c);make("h3",x.identifier,a);make("p",x.strength,a);for(const e of x.evidence){link(e.url,e.source+": "+articleTitle(e.title),a);make("br","",a);}}if(!c.children.length)make("p","No cross-source identifier matches for the displayed reports.",c);}
+function filtered(){const q=by("search").value.trim().toLowerCase();return snapshot.items.filter(x=>(selected==="All"||category(x)===selected)&&(!by("source").value||x.source===by("source").value)&&(!by("report-evidence").value||evidenceByUrl.get(x.url).label===by("report-evidence").value)&&(!by("filter").value||x.status===by("filter").value)&&[articleTitle(x.title),x.source,excerptText(x.excerpt),category(x)].join(" ").toLowerCase().includes(q));}
+function renderSynthesis(){
+ const root=by("synthesis");
+ root.replaceChildren();
+ root.hidden=selected!=="All"||Boolean(by("archive-day").value);
+ if(root.hidden)return;
+ make("div","SO WHAT? // GLOBAL THREAT SYNTHESIS",root,"synthesis-head");
+ const body=make("div","",root,"synthesis-body");
+ const brief=snapshot.synthesis;
+ if(!brief?.global){
+  make("p","No reports are available for the threat brief.",body);
+  return;
+ }
+ const digest=brief.provider==="source_digest";
+ const {summary,implications,watch,evidence}=brief.global;
+ for(const [label,value] of [["Key developments",summary],["Defender priorities",implications],["What to watch",watch]]){
+  if(!value)continue;
+  const paragraph=make("p","",body);
+  make("strong",label+". ",paragraph);
+  paragraph.append(value);
+  if(digest&&label==="Key developments")paragraph.classList.add("source-digest");
+ }
+ const sources=make("div","",body,"evidence");
+ for(const url of evidence||[]){
+  const article=snapshot.items.find(item=>item.url===url);
+  link(url,article?.source||"Supporting report",sources);
+ }
+ make("small",digest?"Source digest · AI brief unavailable":"AI-assisted · Based on the current snapshot",body,"date");
+}
+
+function render(){
+ if(!snapshot)return;
+ renderSynthesis();
+ const rows=filtered();
+ const out=by("items");
+ out.replaceChildren();
+ by("count").textContent=rows.length+(selected==="All"?" reports · By topic":" reports · Newest first");
+ for(const [name,reports] of groupReportsByTopic(rows,category)){
+  if(selected==="All")make("h3",name,out,"topic-heading");
+  for(const x of reports){
+   const card=make("article","",out,"story");
+   const meta=make("div","",card,"meta");
+   make("span","Topic: "+name,meta);
+   make("h3",articleTitle(x.title),card);
+   make("div","Source excerpt: "+(excerptText(x.excerpt)||"No excerpt supplied."),card,"excerpt");
+   const evidence=evidenceByUrl.get(x.url);
+   const basis=make("div","",card,"report-evidence");
+   make("strong",evidence.label,basis);
+   basis.append(" · "+evidence.detail);
+   make("div",new Date(x.published).toLocaleString()+(x.retained?" · Previous snapshot":""),card,"date");
+   const actions=make("div","",card,"actions");
+   make("span",x.source,actions,"source");
+   link(x.url,"Source ↗",actions);
+  }
+ }
+ if(!rows.length)make("p","No matching reports. Adjust your filters.",out);
+ const correlations=by("correlations");
+ correlations.replaceChildren();
+ const urls=new Set(rows.map(x=>x.url));
+ for(const match of snapshot.correlations||[]){
+  if(!match.evidence.some(link=>urls.has(link.url)))continue;
+  const article=make("article","",correlations);
+  make("h3",match.identifier,article);
+  make("p",match.strength,article);
+  for(const source of match.evidence){
+   link(source.url,source.source+": "+articleTitle(source.title),article);
+   make("br","",article);
+  }
+ }
+ if(!correlations.children.length)make("p","No cross-source identifier matches for the displayed reports.",correlations);
+}
 function options(id,values){const el=by(id),old=el.value;while(el.options.length>1)el.remove(1);for(const v of [...new Set(values)].sort()){const o=make("option",v,el);o.value=v;}el.value=[...el.options].some(o=>o.value===old)?old:"";}
 function setSnapshot(data){snapshot=data;evidenceByUrl=reportEvidence(data.items);options("source",data.items.map(x=>x.source));options("report-evidence",[...evidenceByUrl.values()].map(x=>x.label));}
 async function load(){try{const res=await fetch("/api/intel");const data=await res.json();if(!res.ok)throw Error(data.error||"Intelligence unavailable");if(by("archive-day").value)return;setSnapshot(data);by("status").textContent=(data.stale?"STALE · ":"")+"Synced "+new Date(data.updatedAt).toISOString().slice(0,16).replace("T"," ")+" UTC"+(data.failed.length?" · Unavailable feeds: "+data.failed.join(", "):"");render();}catch(e){by("status").textContent=e.message+(snapshot?" · Showing previous results":"");}}
