@@ -27,7 +27,7 @@ npm test
 npm run dev
 ```
 
-See the [deployment guide](docs/deployment.md) for Cloudflare KV and optional Gemini configuration, and the [security policy](SECURITY.md) for reporting issues.
+See the [deployment and operations guide](docs/deployment.md) to redeploy, run a protected refresh from PowerShell, diagnose a failure or verify the public snapshot. The [project history](docs/project-history.md) records milestones and production observations. The [security review](docs/security-review.md) tracks outstanding checks, and the [security policy](SECURITY.md) explains how to report an issue.
 
 ## Limitations
 
