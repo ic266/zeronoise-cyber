@@ -12,3 +12,10 @@ binding = "NEWS_KV"
 id = "c8c060720482487a8cf9e3e4dc0c7609"
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+[observability.logs]
+enabled = true
+invocation_logs = true
