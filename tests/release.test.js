@@ -1,7 +1,7 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {evidenceFor,validateAnswer,buildBriefs,questions} from "../worker/analyst.js";
 import {dayKey,archiveDates,archiveSnapshot} from "../worker/archive.js";
-import {selectEvidence} from "../worker/gemini.js";
+import {selectEvidence,synthesize} from "../worker/gemini.js";
 import {correlate} from "../worker/intelligence.js";
 const a={title:"CVE-2026-1234",excerpt:"APT29 observed",url:"https://example.com/a",source:"A",topic:"Vulnerabilities",published:"2026-12-09T00:00:00Z"};
 const b={...a,url:"https://example.org/b",source:"B",topic:"Cyber Intel"};
@@ -13,3 +13,20 @@ test("brief generation bounded and cached",async()=>{let calls=0;const ask=async
 test("invalid archive keys rejected",()=>{assert.equal(dayKey("../snapshot"),null);assert.equal(dayKey("2026-02-30"),null);assert.equal(archiveDates().length,30);});
 test("archive merges and deduplicates",async()=>{let saved;const kv={get:async()=>({items:[a]}),put:async(k,v,o)=>{saved=JSON.parse(v);assert.equal(o.expirationTtl,30*86400);}};await archiveSnapshot(kv,{items:[a,b],updatedAt:a.published},Date.parse(a.published));assert.equal(saved.items.length,2);});
 test("synthesis balances topics",()=>assert.equal(selectEvidence([a,a,a,b],2)[1].topic,b.topic));
+
+test("Gemini bad requests log safe categories and probe with synthetic text", async t=>{
+ const warn=t.mock.method(console,"warn",()=>{});
+ const requests=[];
+ const fetcher=async (_url,request)=>{
+  requests.push(JSON.parse(request.body));
+  return requests.length===1
+   ?Response.json({error:{status:"INVALID_ARGUMENT",message:"private provider detail"}},{status:400})
+   :Response.json({error:{status:"FAILED_PRECONDITION",details:[{reason:"LOCATION_UNSUPPORTED"}]}},{status:400});
+ };
+ await assert.rejects(synthesize([a],{GEMINI_API_KEY:"test-key"},fetcher),/Synthesis unavailable/);
+ assert.deepEqual(requests[1],{contents:[{parts:[{text:"Reply with OK."}]}]});
+ assert.deepEqual(warn.mock.calls.map(call=>JSON.parse(call.arguments[0])),[
+  {event:"gemini_http_error",status:400,providerStatus:"INVALID_ARGUMENT"},
+  {event:"gemini_minimal_probe",status:400,providerStatus:"FAILED_PRECONDITION",reason:"LOCATION_UNSUPPORTED"},
+ ]);
+});
