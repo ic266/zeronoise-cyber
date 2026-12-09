@@ -54,25 +54,6 @@ header {
   outline-offset: 2px;
 }
 
-.globe figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.globe button {
-  min-height: 28px;
-  padding: 3px 8px;
-  color: #ffc1d9;
-  font-size: 11px;
-}
-
-.globe button:hover { background: var(--accent-surface); }
-
 @media (max-width: 720px) {
   header {
     grid-template-columns: minmax(0, 1fr);

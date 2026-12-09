@@ -66,9 +66,9 @@ function gridLines() {
   return [...parallels, ...meridians];
 }
 
-export function initGlobe(canvas, toggle) {
+export function initGlobe(canvas) {
   const context = canvas?.getContext("2d");
-  if (!context || !toggle) return;
+  if (!context) return;
 
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const points = landPoints();
@@ -82,7 +82,6 @@ export function initGlobe(canvas, toggle) {
   let previousTime = 0;
   let frame = 0;
   let visible = true;
-  let playing = !motionPreference.matches;
   let drag;
 
   function draw() {
@@ -223,8 +222,7 @@ export function initGlobe(canvas, toggle) {
   }
 
   function syncAnimation() {
-    toggle.textContent = playing ? "Pause animation" : "Play animation";
-    if (playing && visible && !document.hidden) {
+    if (!motionPreference.matches && visible && !document.hidden) {
       if (!frame) frame = requestAnimationFrame(tick);
     } else {
       cancelAnimationFrame(frame);
@@ -267,14 +265,7 @@ export function initGlobe(canvas, toggle) {
     event.preventDefault();
     rotate(...move);
   });
-  toggle.addEventListener("click", () => {
-    playing = !playing;
-    syncAnimation();
-  });
-  motionPreference.addEventListener("change", event => {
-    playing = !event.matches;
-    syncAnimation();
-  });
+  motionPreference.addEventListener("change", syncAnimation);
   document.addEventListener("visibilitychange", syncAnimation);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -282,6 +273,5 @@ export function initGlobe(canvas, toggle) {
   }).observe(canvas);
   new ResizeObserver(resize).observe(canvas);
   resize();
-  toggle.hidden = false;
   syncAnimation();
 }
