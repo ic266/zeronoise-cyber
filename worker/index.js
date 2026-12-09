@@ -16,10 +16,45 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  await env.NEWS_KV.put("snapshot",JSON.stringify(snapshot));
  return snapshot;
 }
+// A separate high-entropy Worker secret is required even behind Cloudflare Access.
+async function authorized(request,env){
+ const secret=env.ADMIN_REFRESH_TOKEN;
+ const supplied=request.headers.get("authorization")||"";
+ if(typeof secret!=="string"||secret.length<32||supplied.length>1024)return false;
+ const enc=new TextEncoder();
+ const [a,b]=await Promise.all([crypto.subtle.digest("SHA-256",enc.encode(supplied)),crypto.subtle.digest("SHA-256",enc.encode("Bearer "+secret))]);
+ const x=new Uint8Array(a),y=new Uint8Array(b);let diff=0;
+ for(let i=0;i<x.length;i++)diff|=x[i]^y[i];
+ return diff===0;
+}
+let activeRefresh;
+async function runRefresh(env,trigger){
+ if(activeRefresh)return activeRefresh;
+ activeRefresh=(async()=>{
+  try{
+   const snapshot=await refresh(env);
+   console.log(JSON.stringify({event:"refresh_success",trigger,updatedAt:snapshot.updatedAt,items:snapshot.items.length,failed:snapshot.failed,gemini:snapshot.synthesis?"ready":env.GEMINI_API_KEY?"unavailable":"not_configured"}));
+   return snapshot;
+  }catch(e){
+   console.error(JSON.stringify({event:"refresh_failed",trigger,reason:e.message==="NEWS_KV missing"?"storage_missing":e.message==="No feed results; preserving cache"?"no_feed_results":"refresh_error"}));
+   throw e;
+  }
+ })();
+ try{return await activeRefresh;}finally{activeRefresh=undefined;}
+}
 export default {
  async fetch(request,env){
  const path=new URL(request.url).pathname;
  if(!path.startsWith("/api/"))return env.ASSETS.fetch(request);
+ if(path==="/api/admin/refresh"){
+  if(request.method!=="POST")return json({error:"Method not allowed"},405,{allow:"POST"});
+  if(!await authorized(request,env))return json({error:"Unauthorized"},401,{"www-authenticate":"Bearer"});
+  if(!env.NEWS_KV)return json({error:"Intelligence storage not configured"},503);
+  try{
+   const snapshot=await runRefresh(env,"manual");
+   return json({status:snapshot.failed.length||!snapshot.synthesis?"degraded":"ready",updatedAt:snapshot.updatedAt,items:snapshot.items.length,failed:snapshot.failed,gemini:snapshot.synthesis?"ready":env.GEMINI_API_KEY?"unavailable":"not_configured"});
+  }catch{return json({error:"Refresh failed; previous snapshot preserved"},503);}
+ }
  if(request.method!=="GET")return json({error:"Method not allowed"},405,{allow:"GET"});
  if(path!=="/api/health"&&path!=="/api/intel")return json({error:"Not found"},404);
  if(!env.NEWS_KV)return json({error:"Intelligence storage not configured"},503);
@@ -31,5 +66,5 @@ export default {
  return json({...snapshot,stale});
  }catch{return json({error:"Intelligence temporarily unavailable"},503);}
  },
- async scheduled(controller,env,ctx){ctx.waitUntil(refresh(env));}
+ async scheduled(controller,env,ctx){ctx.waitUntil(runRefresh(env,"scheduled"));}
 };
