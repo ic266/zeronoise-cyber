@@ -6,13 +6,7 @@ export function safeUrl(value) {
  u.hash=""; for(const k of [...u.searchParams.keys()]) if(/^utm_|^(fbclid|gclid)$/i.test(k)) u.searchParams.delete(k); return u.href;
  } catch { return null; }
 }
-export function topic(title) {
- if(/CVE-|vulnerab|patch|zero.day/i.test(title)) return "Vulnerabilities";
- if(/ransomware|extortion/i.test(title)) return "Ransomware";
- if(/breach|leak/i.test(title)) return "Data breaches";
- if(/malware|phishing|campaign|threat actor/i.test(title)) return "Threat campaigns";
- return "Other";
-}
+export {topic} from "../public/topics.js";
 export function dedupe(items) {
  const seen=new Set(); return items.filter(x=>{const k=x.url;if(!k||seen.has(k))return false;seen.add(k);return true;});
 }
