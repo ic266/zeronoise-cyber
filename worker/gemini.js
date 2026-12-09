@@ -98,17 +98,25 @@ export async function synthesize(items,env,fetcher=fetch) {
   if(response.status===400&&!category.reason)await probeGemini(fetcher,url,requestHeaders);
   throw Error("Synthesis unavailable");
  }
+ let body;
  try {
-  const body=await response.json();
-  const candidate=body.candidates?.[0];
-  if(candidate?.finishReason!=="STOP"){
-   console.warn(JSON.stringify({event:"gemini_incomplete_response",tokenLimit:candidate?.finishReason==="MAX_TOKENS"}));
-   return null;
-  }
-  const output=(candidate.content?.parts??[]).filter(part=>!part.thought&&typeof part.text==="string").map(part=>part.text).join("");
-  return validateSynthesis(JSON.parse(output||"null"),selected);
+  body=await response.json();
  } catch {
   console.warn(JSON.stringify({event:"gemini_invalid_json"}));
+  throw Error("Invalid synthesis response");
+ }
+ const candidate=body?.candidates?.[0];
+ if(body?.promptFeedback?.blockReason)return null;
+ if(candidate?.finishReason!=="STOP"){
+  const tokenLimit=candidate?.finishReason==="MAX_TOKENS";
+  console.warn(JSON.stringify({event:"gemini_incomplete_response",tokenLimit}));
+  if(tokenLimit||!candidate)throw Error("Incomplete synthesis response");
   return null;
  }
+ const output=(candidate.content?.parts??[]).filter(part=>!part.thought&&typeof part.text==="string").map(part=>part.text).join("");
+ let synthesis;
+ try{synthesis=validateSynthesis(JSON.parse(output||"null"),selected);}catch{}
+ if(synthesis)return synthesis;
+ console.warn(JSON.stringify({event:"gemini_invalid_synthesis"}));
+ throw Error("Invalid synthesis response");
 }

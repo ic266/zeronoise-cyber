@@ -26,7 +26,23 @@ test("refresh uses a validated Workers AI brief after Gemini fails",async t=>{
  assert.equal(diagnostics.gemini,"unavailable");
  assert.equal(diagnostics.synthesisProvider,"workers_ai");
  assert.equal(Object.hasOwn(snapshot,"briefs"),false);
- assert.deepEqual(snapshot.synthesis,{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",watch:"Look for revisions to the advisory.",evidence:[a.url]},topics:[]});
+ assert.deepEqual(snapshot.synthesis,{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",watch:"Look for revisions to the advisory.",evidence:[a.url]},topics:[],generatedAt:new Date(a.published).toISOString()});
+});
+
+test("a failed generation keeps the previous brief and its original timestamp",async()=>{
+ const previous={updatedAt:a.published,items:[a],failed:[],correlations:[],synthesis:{global:{summary:"Earlier brief",evidence:[a.url]},topics:[]}};
+ const env={NEWS_KV:{get:async()=>previous,put:async()=>{}}};
+ const snapshot=await refresh(env,{now:Date.parse(a.published)+7200000,collectFn:async()=>({items:[b],failed:[]}),synthesizeFn:async()=>null});
+ assert.equal(snapshot.items[0].url,b.url);
+ assert.deepEqual(snapshot.synthesis,{...previous.synthesis,generatedAt:a.published,retained:true});
+});
+
+test("an incomplete Gemini brief can fall back, but a content block does not",async t=>{
+ t.mock.method(console,"warn",()=>{});
+ const env={GEMINI_API_KEY:"test-key"};
+ const response=value=>async()=>Response.json(value);
+ await assert.rejects(synthesize([a],env,response({candidates:[{finishReason:"MAX_TOKENS"}]})),/Incomplete synthesis/);
+ assert.equal(await synthesize([a],env,response({candidates:[{finishReason:"SAFETY"}]})),null);
 });
 
 test("Gemini bad requests log safe categories and probe with synthetic text", async t=>{

@@ -30,9 +30,17 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
   try{synthesis=await synthesizeWithWorkersAI(combined,env.AI);}catch{console.warn("Workers AI synthesis failed");}
   if(synthesis)diagnostics.synthesisProvider="workers_ai";
  }
+ const updatedAt=new Date(now).toISOString();
+ if(synthesis){
+  synthesis={...synthesis,generatedAt:updatedAt};
+ }else if(validSnapshot(previous)&&previous.synthesis?.global){
+  const {generatedAt=previous.updatedAt}=previous.synthesis;
+  synthesis={...previous.synthesis,generatedAt,retained:true};
+  diagnostics.synthesisProvider="retained";
+ }
  diagnostics.stage="processing";
  const correlations=correlate(items);
- const snapshot={updatedAt:new Date(now).toISOString(),items:combined,failed,sources:sources.map(({source,count,reason})=>({source,count,reason})),correlations,synthesis};
+ const snapshot={updatedAt,items:combined,failed,sources:sources.map(({source,count,reason})=>({source,count,reason})),correlations,synthesis};
  diagnostics.stage="kv_write";
  await env.NEWS_KV.put("snapshot",JSON.stringify(snapshot));
  try{await archiveSnapshot(env.NEWS_KV,snapshot,now);}catch{console.warn("Archive write unavailable");}
