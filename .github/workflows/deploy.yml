@@ -44,6 +44,9 @@ jobs:
           npm run deploy
       - name: Verify public endpoint responds
         run: curl --fail --silent --show-error --retry 3 https://z.zero-noise.workers.dev/api/intel -o /tmp/intel.json
+      - name: Verify article access
+        continue-on-error: true
+        run: node scripts/cache-article-access.js
   cache-headlines:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
@@ -58,3 +61,6 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: node scripts/cache-headline-feeds.js
+      - name: Verify article access
+        if: ${{ !cancelled() }}
+        run: node scripts/cache-article-access.js

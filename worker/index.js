@@ -3,6 +3,7 @@ import {correlate,dedupe} from "./intelligence.js";
 import {synthesize,synthesizeWithWorkersAI} from "./gemini.js";
 import {enrich} from "./enrichment.js";
 import {archiveSnapshot,archiveDates,dayKey} from "./archive.js";
+import {applyArticleAccess} from "./article-access.js";
 const headers={"content-type":"application/json; charset=utf-8","x-content-type-options":"nosniff","cache-control":"no-store","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 export function validSnapshot(x){return !!x&&Number.isFinite(Date.parse(x.updatedAt))&&Array.isArray(x.items)&&Array.isArray(x.failed)&&Array.isArray(x.correlations);}
@@ -96,13 +97,13 @@ export default {
  if(!env.NEWS_KV)return json({error:"Intelligence storage not configured"},503);
  try{
  const params=new URL(request.url).searchParams;
- if(path==="/api/archive"){const day=params.get("day");if(!day)return json({days:archiveDates()});const key=dayKey(day);if(!key||!archiveDates().includes(day))return json({error:"Invalid archive date"},400);const record=await env.NEWS_KV.get(key,"json");return record?json(record):json({day,items:[]});}
+ if(path==="/api/archive"){const day=params.get("day");if(!day)return json({days:archiveDates()});const key=dayKey(day);if(!key||!archiveDates().includes(day))return json({error:"Invalid archive date"},400);const record=await env.NEWS_KV.get(key,"json");return record?json({...record,items:await applyArticleAccess(env.NEWS_KV,record.items)}):json({day,items:[]});}
  const snapshot=await env.NEWS_KV.get("snapshot","json");
  if(!validSnapshot(snapshot))return json({error:"Awaiting first valid scheduled refresh"},503);
  const stale=Date.now()-Date.parse(snapshot.updatedAt)>3*3600000;
  if(path==="/api/health")return json({status:stale?"stale":snapshot.failed.length?"degraded":"ready",updatedAt:snapshot.updatedAt,failed:snapshot.failed},stale?503:200);
  // Older snapshots may still contain private cached briefs.
- const {briefs,...publicSnapshot}=snapshot;return json({...publicSnapshot,stale});
+ const {briefs,...publicSnapshot}=snapshot;return json({...publicSnapshot,items:await applyArticleAccess(env.NEWS_KV,snapshot.items),stale});
  }catch{return json({error:"Intelligence temporarily unavailable"},503);}
  },
  async scheduled(controller,env,ctx){ctx.waitUntil(runRefresh(env,"scheduled"));}
