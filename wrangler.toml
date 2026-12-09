@@ -7,9 +7,8 @@ binding = "ASSETS"
 run_worker_first = ["/api/*"]
 [triggers]
 crons = ["0 */2 * * *"]
-# Create namespace before deployment and uncomment:
-# [[kv_namespaces]]
-# binding = "NEWS_KV"
-# id = "REPLACE_WITH_NAMESPACE_ID"
+[[kv_namespaces]]
+binding = "NEWS_KV"
+id = "c8c060720482487a8cf9e3e4dc0c7609"
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"
