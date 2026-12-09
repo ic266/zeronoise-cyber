@@ -20,7 +20,7 @@ test("refresh uses a validated Workers AI brief after Gemini fails",async t=>{
  const diagnostics={};
  const AI={run:async (_model,request)=>{
   assert.equal(request.response_format.type,"json_schema");
-  assert.ok(request.response_format.json_schema.required.includes("global"));
+  assert.deepEqual(Object.keys(request.response_format.json_schema.properties),["global"]);
   return {response:{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",ids:[0]},topics:[{topic:a.topic,summary:"Invalid citation",ids:[9]}]}};
  }};
  const NEWS_KV={get:async()=>null,put:async()=>{}};
