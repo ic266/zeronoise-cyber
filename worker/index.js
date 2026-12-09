@@ -16,7 +16,7 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  const previous=await env.NEWS_KV.get("snapshot","json");
  diagnostics.stage="processing";
  const retained=validSnapshot(previous)?previous.items.filter(x=>failed.includes(x.source)&&Date.parse(x.published)>=now-7*86400000).map(x=>({...x,retained:true})):[];
- const combined=dedupe([...items,...retained]).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,60);
+ const combined=dedupe([...items,...retained]).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150);
  diagnostics.stage="synthesis";
  const geminiKey=env.GEMINI_API_KEY||env.Gemini_API_key;
  const synthesisEnv=geminiKey===env.GEMINI_API_KEY?env:{...env,GEMINI_API_KEY:geminiKey};
