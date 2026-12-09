@@ -1,6 +1,20 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Cybersecurity threat intelligence and source-linked reporting"><title>ZERONOISE // CYBER</title><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head>
-<body><header><span class="sync">AUTO-SYNC // 2H</span><div><h1>ZERONOISE <span>//</span> CYBER</h1><p>Unified threat briefings · Filtered for signal · Source-linked intelligence</p></div><p id="status" role="status">Loading intelligence…</p></header>
+<body><header>
+  <div class="masthead">
+    <span class="sync">AUTO-SYNC // 2H</span>
+    <h1>ZERONOISE <span>//</span> CYBER</h1>
+    <p class="masthead-tagline">Unified threat briefings · Filtered for signal · Source-linked intelligence</p>
+    <p id="status" role="status">Loading intelligence…</p>
+  </div>
+  <figure class="globe">
+    <canvas id="signal-globe" tabindex="0" role="img" aria-label="Interactive 3D globe" aria-describedby="globe-caption">A globe with simulated routes connecting cities.</canvas>
+    <figcaption id="globe-caption">
+      <span>Simulated routes · Drag or use arrow keys</span>
+      <button id="globe-motion" type="button" hidden>Pause animation</button>
+    </figcaption>
+  </figure>
+</header>
 <div class="navigation"><nav id="topics" aria-label="Topic filters"></nav><div id="access" class="access" role="group" aria-label="Article access"></div></div>
 <main><div class="filters"><label>Snapshot<select id="archive-day"><option value="">Live intelligence</option></select></label><label>Search<input id="search" type="search" placeholder="CVE, headline, source"></label><label>Source<select id="source"><option value="">All sources</option></select></label><label>Report evidence<select id="report-evidence"><option value="">All evidence types</option></select></label><label>Reporting<select id="filter"><option value="">All reporting</option><option>REPORTED</option><option>ALLEGATION</option></select></label><button id="reset">Reset filters</button></div>
 <section id="synthesis" aria-live="polite"></section><div class="feed-heading"><h2>Latest intelligence</h2><span id="count" role="status"></span></div><section id="items" aria-label="News articles"></section><section class="correlations"><h2>Cross-source correlations</h2><div id="correlations"></div></section></main><footer>Reporting is not independent verification. AI-assisted summaries require analyst review.</footer></body></html>

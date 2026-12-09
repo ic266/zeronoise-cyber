@@ -1,3 +1,4 @@
+import {initGlobe} from "./globe.js";
 import {reportEvidence} from "./report-evidence.js";
 import {excerptText} from "./excerpts.js";
 import {decodeHTMLStrict as articleTitle} from "entities/decode";
@@ -19,5 +20,6 @@ function setSnapshot(data){snapshot=data;evidenceByUrl=reportEvidence(data.items
 async function load(){try{const res=await fetch("/api/intel");const data=await res.json();if(!res.ok)throw Error(data.error||"Intelligence unavailable");if(by("archive-day").value)return;setSnapshot(data);by("status").textContent=(data.stale?"STALE · ":"")+"Synced "+new Date(data.updatedAt).toISOString().slice(0,16).replace("T"," ")+" UTC"+(data.failed.length?" · Unavailable feeds: "+data.failed.join(", "):"");render();}catch(e){by("status").textContent=e.message+(snapshot?" · Showing previous results":"");}}
 for(const id of ["source","report-evidence","filter"])by(id).addEventListener("change",render);by("search").addEventListener("input",render);by("reset").onclick=()=>{for(const id of ["search","source","report-evidence","filter"])by(id).value="";by("topics").firstElementChild.click();by("access").firstElementChild.click();};load();setInterval(()=>{if(!by("archive-day").value)load();},120000);
 initArchive();
+initGlobe(by("signal-globe"), by("globe-motion"));
 
 async function initArchive(){const el=by("archive-day");try{const r=await fetch("/api/archive");if(!r.ok)return;const d=await r.json();for(const day of d.days||[]){const o=make("option",day+" UTC",el);o.value=day;}}catch{}el.onchange=async()=>{const day=el.value;if(!day){load();return;}try{const r=await fetch("/api/archive?"+new URLSearchParams({day}));const d=await r.json();if(el.value!==day)return;if(!r.ok)throw Error(d.error);setSnapshot({items:d.items||[],correlations:[],synthesis:null});by("status").textContent="Archive · "+day+" UTC · "+snapshot.items.length+" reports";render();}catch{by("status").textContent="Archive unavailable";}};}
