@@ -2,7 +2,7 @@ import {XMLParser, XMLValidator} from "fast-xml-parser";
 import {clean,safeUrl,topic,classify,dedupe} from "./intelligence.js";
 export const feeds=[
  ["CISA","https://www.cisa.gov/cybersecurity-advisories/all.xml"],
- ["BleepingComputer","https://www.bleepingcomputer.com/feed/"],
+ ["SecurityWeek","https://www.securityweek.com/feed/"],
  ["The Hacker News","https://feeds.feedburner.com/TheHackersNews"],
  ["KrebsOnSecurity","https://krebsonsecurity.com/feed/"],
  ["Dark Reading","https://www.darkreading.com/rss.xml"],
