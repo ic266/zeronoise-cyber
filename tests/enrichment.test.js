@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {enrich} from "../worker/enrichment.js";
+const report={title:"CVE-2026-1234 advisory",excerpt:"The vendor reports a CVSS base score of 9.8 for the vulnerability.",source:"CISA",url:"https://www.cisa.gov/advisory",status:"REPORTED"};
+test("explicit CVSS and provenance classified separately",()=>{const x=enrich(report);assert.equal(x.severity,"CRITICAL");assert.equal(x.confidence,"MODERATE");assert.equal(x.assessment.severityEvidence[0].url,report.url);assert.equal(x.paywall,"UNKNOWN");});
+test("allegations remain unverified",()=>{const x=enrich({...report,status:"ALLEGATION"});assert.equal(x.severity,"UNKNOWN");assert.equal(x.confidence,"UNVERIFIED");});
+test("no score inferred from alarm language",()=>assert.equal(enrich({...report,excerpt:"Critical widespread attack"}).severity,"UNKNOWN"));
+test("ambiguous CVEs and scores abstain",()=>{assert.equal(enrich({...report,excerpt:report.excerpt+" CVE-2026-5678"}).severity,"UNKNOWN");assert.equal(enrich({...report,excerpt:report.excerpt+" CVSS score 4.0"}).severity,"UNKNOWN");});
+test("lookalike domain does not establish provenance",()=>assert.equal(enrich({...report,url:"https://cisa.gov.example.com/a"}).confidence,"UNVERIFIED"));
+test("invalid score rejected",()=>assert.equal(enrich({...report,excerpt:"CVSS score 19.8"}).severity,"UNKNOWN"));
+test("preliminary claim in excerpt stays unverified",()=>assert.equal(enrich({...report,excerpt:report.excerpt+" The claim is unconfirmed."}).confidence,"UNVERIFIED"));
