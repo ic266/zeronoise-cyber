@@ -1,15 +1,5 @@
 export const reportTopics=["Threats & Breaches","Cyber Intel","Vulnerabilities","Investigations","Enterprise Sec","Policy & Privacy","Other"];
 
-export function groupReportsByTopic(items,category){
- const groups=new Map(reportTopics.map(name=>[name,[]]));
- for(const item of items){
-  (groups.get(category(item))||groups.get("Other")).push(item);
- }
- return [...groups].filter(([,reports])=>reports.length).map(([name,reports])=>[
-  name,reports.sort((a,b)=>Date.parse(b.published)-Date.parse(a.published)),
- ]);
-}
-
 export function topic(title){
  if(/CVE-|vulnerab|patch|zero.day|security update/i.test(title))return "Vulnerabilities";
  if(/ransomware|extortion|breach|data leak|stolen data|cyberattack/i.test(title))return "Threats & Breaches";

@@ -2,7 +2,7 @@ import {initGlobe} from "./globe.js";
 import {reportEvidence} from "./report-evidence.js";
 import {excerptText} from "./excerpts.js";
 import {decodeHTMLStrict as articleTitle} from "entities/decode";
-import {groupReportsByTopic,reportTopics,topic as classifyTopic} from "./topics.js";
+import {reportTopics,topic as classifyTopic} from "./topics.js";
 const by=id=>document.getElementById(id), make=(tag,value,parent,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;};
 const link=(url,label,parent)=>{try{const u=new URL(url);if(u.protocol!=="https:"||u.username||u.password)return;const a=make("a",label,parent);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}catch{}};
 const topics=["All",...reportTopics];
@@ -10,7 +10,7 @@ let snapshot,evidenceByUrl,selected="All";
 const category=x=>topics.includes(x.topic)&&x.topic!=="All"&&x.topic!=="Other"?x.topic:classifyTopic(x.title+" "+excerptText(x.excerpt));
 function buttons(id,values,current,select){const root=by(id);for(const v of values){const b=make("button",id==="topics"?v.toUpperCase():v,root);b.type="button";b.setAttribute("aria-pressed",String(v===current));b.onclick=()=>{select(v);for(const el of root.children)el.setAttribute("aria-pressed",String(el===b));render();};}}
 buttons("topics",topics,selected,v=>selected=v);
-function filtered(){const q=by("search").value.trim().toLowerCase();return snapshot.items.filter(x=>(selected==="All"||category(x)===selected)&&(!by("source").value||x.source===by("source").value)&&(!by("report-evidence").value||evidenceByUrl.get(x.url).label===by("report-evidence").value)&&(!by("filter").value||x.status===by("filter").value)&&[articleTitle(x.title),x.source,excerptText(x.excerpt),category(x)].join(" ").toLowerCase().includes(q));}
+function filtered(){const q=by("search").value.trim().toLowerCase();return snapshot.items.filter(x=>(selected==="All"||category(x)===selected)&&(!by("source").value||x.source===by("source").value)&&(!by("report-evidence").value||evidenceByUrl.get(x.url).label===by("report-evidence").value)&&(!by("filter").value||x.status===by("filter").value)&&[articleTitle(x.title),x.source,excerptText(x.excerpt),category(x)].join(" ").toLowerCase().includes(q)).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));}
 function renderSynthesis(){
  const root=by("synthesis");
  root.replaceChildren();
@@ -51,24 +51,21 @@ function render(){
  const rows=filtered();
  const out=by("items");
  out.replaceChildren();
- by("count").textContent=rows.length+(selected==="All"?" reports · By topic":" reports · Newest first");
- for(const [name,reports] of groupReportsByTopic(rows,category)){
-  if(selected==="All")make("h3",name,out,"topic-heading");
-  for(const x of reports){
-   const card=make("article","",out,"story");
-   const meta=make("div","",card,"meta");
-   make("span","Topic: "+name,meta);
-   make("h3",articleTitle(x.title),card);
-   make("div","Source excerpt: "+(excerptText(x.excerpt)||"No excerpt supplied."),card,"excerpt");
-   const evidence=evidenceByUrl.get(x.url);
-   const basis=make("div","",card,"report-evidence");
-   make("strong",evidence.label,basis);
-   basis.append(" · "+evidence.detail);
-   make("div",new Date(x.published).toLocaleString()+(x.retained?" · Previous snapshot":""),card,"date");
-   const actions=make("div","",card,"actions");
-   make("span",x.source,actions,"source");
-   link(x.url,"Source ↗",actions);
-  }
+ by("count").textContent=rows.length+" reports · Newest first";
+ for(const x of rows){
+  const card=make("article","",out,"story");
+  const meta=make("div","",card,"meta");
+  make("span","Topic: "+category(x),meta);
+  make("h3",articleTitle(x.title),card);
+  make("div","Source excerpt: "+(excerptText(x.excerpt)||"No excerpt supplied."),card,"excerpt");
+  const evidence=evidenceByUrl.get(x.url);
+  const basis=make("div","",card,"report-evidence");
+  make("strong",evidence.label,basis);
+  basis.append(" · "+evidence.detail);
+  make("div",new Date(x.published).toLocaleString()+(x.retained?" · Previous snapshot":""),card,"date");
+  const actions=make("div","",card,"actions");
+  make("span",x.source,actions,"source");
+  link(x.url,"Source ↗",actions);
  }
  if(!rows.length)make("p","No matching reports. Adjust your filters.",out);
  const correlations=by("correlations");

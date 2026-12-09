@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {build} from "esbuild";
 import {excerptText} from "../frontend/excerpts.js";
 import {reportEvidence} from "../frontend/report-evidence.js";
-import {groupReportsByTopic} from "../frontend/topics.js";
 
 test("report evidence distinguishes provenance, shared CVEs, and preliminary claims", () => {
   const articles=[
@@ -37,14 +36,4 @@ test("dashboard can start without requesting a second JavaScript asset", async (
   const entry = metafile.outputs["public/app.js"];
   assert.deepEqual(entry.imports, []);
   assert.ok(entry.inputs["frontend/topics.js"].bytesInOutput > 0);
-});
-
-test("reports follow the topic tabs and sort newest first within each group",()=>{
- const older={topic:"Vulnerabilities",published:"2026-12-08T00:00:00Z"};
- const newer={...older,published:"2026-12-09T00:00:00Z"};
- const threat={...older,topic:"Threats & Breaches"};
- const other={...older,topic:"Unknown"};
- assert.deepEqual(groupReportsByTopic([older,other,newer,threat],item=>item.topic),[
-  ["Threats & Breaches",[threat]],["Vulnerabilities",[newer,older]],["Other",[other]],
- ]);
 });
