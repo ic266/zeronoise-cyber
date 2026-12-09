@@ -1,6 +1,6 @@
 import {collect} from "./feeds.js";
 import {correlate,dedupe} from "./intelligence.js";
-import {synthesize} from "./gemini.js";
+import {synthesize,synthesizeWithWorkersAI} from "./gemini.js";
 import {enrich} from "./enrichment.js";
 import {buildBriefs,questions} from "./analyst.js";
 import {archiveSnapshot,archiveDates,dayKey} from "./archive.js";
@@ -23,8 +23,14 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  diagnostics.stage="synthesis";
  const geminiKey=env.GEMINI_API_KEY||env.Gemini_API_key;
  const synthesisEnv=geminiKey===env.GEMINI_API_KEY?env:{...env,GEMINI_API_KEY:geminiKey};
- let synthesis=null;try{synthesis=await synthesizeFn(items,synthesisEnv);}catch{console.error("Synthesis failed");}
+ let synthesis=null, providerFailed=false;
+ try{synthesis=await synthesizeFn(items,synthesisEnv);}catch{providerFailed=true;console.error("Synthesis failed");}
  diagnostics.gemini=synthesis?"ready":geminiKey?"unavailable":"not_configured";
+ if(synthesis)diagnostics.synthesisProvider="gemini";
+ if(!synthesis&&env.AI&&(!geminiKey||providerFailed)){
+  try{synthesis=await synthesizeWithWorkersAI(combined,env.AI);}catch{console.warn("Workers AI synthesis failed");}
+  if(synthesis)diagnostics.synthesisProvider="workers_ai";
+ }
  diagnostics.stage="processing";
  const correlations=correlate(items);
  let briefs={};try{if(geminiKey)briefs=await briefFn(combined,correlations,synthesisEnv,previous?.briefs||{});}catch{console.warn("Brief generation unavailable");}
