@@ -20,7 +20,8 @@ test("each refresh uses Workers AI first with all reports from active sources",a
   assert.equal(request.response_format.type,"json_schema");
   const evidence=JSON.parse(request.messages[1].content);
   assert.deepEqual(evidence.map(item=>item.source),[a.source,b.source]);
-  return {response:{global:{...global,ids:[1]}}};
+  const {summary,implications,watch}=global;
+  return {response:{global:{developments:[{text:summary,id:1}],implications,watch}}};
  }};
  const prior={updatedAt:a.published,items:[a],failed:[],correlations:[],synthesis:{global:{...global,evidence:[a.url]},provider:"workers_ai",generatedAt:a.published}};
  const NEWS_KV={get:async()=>prior,put:async()=>{}};
@@ -31,7 +32,7 @@ test("each refresh uses Workers AI first with all reports from active sources",a
  });
  assert.equal(diagnostics.gemini,"not_used");
  assert.equal(diagnostics.synthesisProvider,"workers_ai");
- assert.deepEqual(snapshot.synthesis,{global:{...global,evidence:[b.url]},topics:[],generatedAt:updatedAt,provider:"workers_ai"});
+ assert.deepEqual(snapshot.synthesis,{global:{...global,developments:[{text:global.summary,url:b.url}],evidence:[b.url]},topics:[],generatedAt:updatedAt,provider:"workers_ai"});
 });
 
 test("Gemini supplies a fresh brief when Workers AI returns invalid output",async()=>{

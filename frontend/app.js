@@ -24,18 +24,23 @@ function renderSynthesis(){
   return;
  }
  const digest=brief.provider==="source_digest";
- const {summary,implications,watch,evidence}=brief.global;
- for(const [label,value] of [["Key developments",summary],["Defender priorities",implications],["What to watch",watch]]){
+ const {developments,implications,watch,evidence}=brief.global;
+ const articles=new Map(snapshot.items.map(item=>[item.url,item]));
+ const entries=developments??[...new Set(evidence)].slice(0,3).map(url=>({url}));
+ make("strong","Key developments.",body);
+ const list=make("ul","",body,"synthesis-developments");
+ for(const {url,text} of entries){
+  const article=articles.get(url);
+  if(!article)continue;
+  const bullet=make("li","",list);
+  link(url,article.source,bullet);
+  bullet.append(": "+(text??articleTitle(article.title)));
+ }
+ for(const [label,value] of [["Defender priorities",implications],["What to watch",watch]]){
   if(!value)continue;
   const paragraph=make("p","",body);
   make("strong",label+". ",paragraph);
   paragraph.append(value);
-  if(digest&&label==="Key developments")paragraph.classList.add("source-digest");
- }
- const sources=make("div","",body,"evidence");
- for(const url of evidence||[]){
-  const article=snapshot.items.find(item=>item.url===url);
-  link(url,article?.source||"Supporting report",sources);
  }
  make("small",digest?"Source digest · AI brief unavailable":"AI-assisted · Based on the current snapshot",body,"date");
 }

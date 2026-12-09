@@ -13,12 +13,16 @@ test("reject empty feed",()=>assert.throws(()=>parseFeed("<rss><channel></channe
 test("reject future date",()=>assert.throws(()=>parseFeed(rss.replace("2026-12-07","2027-12-07"),"A",now)));
 test("bounded response",async()=>{await assert.rejects(boundedText(new Response("12345"),4));});
 test("Atom alternate link",()=>{const xml='<feed><entry><title>News</title><link rel="self" href="https://example.com/self"/><link rel="alternate" href="https://example.com/article"/><updated>2026-12-07T00:00:00Z</updated></entry></feed>';assert.equal(parseFeed(xml,"A",now)[0].url,"https://example.com/article");});
-test("reject invalid citations",()=>assert.equal(validateSynthesis({global:{summary:"x",implications:"y",watch:"z",ids:[99]}},[report]),null));
+const global={developments:[{text:"x",id:0}],implications:"y",watch:"z"};
+test("reject invalid citations",()=>assert.equal(validateSynthesis({global:{...global,developments:[{text:"x",id:99}]}},[report]),null));
 test("topic summaries alone cannot populate the synthesis",()=>assert.equal(validateSynthesis({topics:[{topic:report.topic,summary:"x",ids:[0]}]},[report]),null));
-test("deduplicate evidence",()=>assert.equal(validateSynthesis({global:{summary:"x",implications:"y",watch:"z",ids:[0,0]}},[report]).global.evidence.length,1));
+test("reject duplicate report links in key developments",()=>{
+ const developments=[{text:"x",id:0},{text:"another",id:1}];
+ assert.equal(validateSynthesis({global:{...global,developments}},[report,report]),null);
+});
 test("global brief requires distinct coverage, actions, and watch items",()=>{
- for(const implications of [undefined,"  ","x"])assert.equal(validateSynthesis({global:{summary:"x",implications,watch:"z",ids:[0]}},[report]),null);
- for(const watch of [undefined,"  ","y"])assert.equal(validateSynthesis({global:{summary:"x",implications:"y",watch,ids:[0]}},[report]),null);
+ for(const implications of [undefined,"  ","x"])assert.equal(validateSynthesis({global:{...global,implications}},[report]),null);
+ for(const watch of [undefined,"  ","y"])assert.equal(validateSynthesis({global:{...global,watch}},[report]),null);
 });
 test("API fails closed without storage",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/health"),{})).status,503));
 test("API rejects POST",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/intel",{method:"POST"}),{})).status,405));
