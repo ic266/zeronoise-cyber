@@ -1,8 +1,34 @@
-# zeronoise-cyber
-Automated cybersecurity intelligence aggregation, OSINT confidence assessment, and AI-powered threat synthesis.
+# Zero Noise
 
-## v0.2 implementation preview
+Zero Noise is a public cybersecurity news dashboard for security practitioners and general readers. It brings advisories and independent reporting into one searchable feed, with links to the original sources.
 
-Static dashboard, Cloudflare Worker, scheduled RSS collection, cached intelligence API, evidence-linked Gemini synthesis, CVE correlations, and conservative reporting labels.
+[Open the live dashboard](https://z.zero-noise.workers.dev/)
 
-Run `npm install`, `npm test`, and `npm run dev`. See [deployment guide](docs/deployment.md) and [security policy](SECURITY.md). Cloudflare KV and optional Gemini credentials must be configured before live use. No claim of verified intelligence or guaranteed paywall-free access is made by this preview.
+## How it works
+
+- A Cloudflare Worker collects six RSS feeds every two hours, validates the entries, and removes duplicates.
+- Workers KV stores the latest usable snapshot. The public dashboard reads it through an API and shows when it was updated and which sources were unavailable. A refresh with no usable articles preserves the previous snapshot.
+- The dashboard groups reports that mention the same CVE. When Gemini is available, it also displays an AI-assisted briefing with links to supporting reporting.
+- Readers can browse without an account. Manual refresh requires Cloudflare Access and an admin token. The Worker logs per-source refresh results for troubleshooting.
+
+## Sources
+
+CISA, SecurityWeek, The Hacker News, KrebsOnSecurity, Dark Reading, and WIRED Security. The [feed configuration](worker/feeds.js) lists the exact endpoints. SecurityWeek replaced BleepingComputer after the latter returned HTTP 403 from the production Worker.
+
+On December 8, 2026, a production check confirmed that all six feeds refreshed successfully and that the dashboard displayed 60 reports, including 10 from SecurityWeek.
+
+## Run locally
+
+Requires Node.js 22. Install dependencies, run the tests, and start the local Worker.
+
+```sh
+npm install
+npm test
+npm run dev
+```
+
+See the [deployment guide](docs/deployment.md) for Cloudflare KV and optional Gemini configuration, and the [security policy](SECURITY.md) for reporting issues.
+
+## Limitations
+
+The dashboard aggregates published reporting. Source confidence and paywall status are unverified. Readers can follow the original links for context and use the AI-assisted briefing as a starting point.
