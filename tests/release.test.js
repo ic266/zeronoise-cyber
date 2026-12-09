@@ -21,7 +21,7 @@ test("refresh uses a validated Workers AI brief after Gemini fails",async t=>{
  const AI={run:async (_model,request)=>{
   assert.equal(request.response_format.type,"json_schema");
   assert.ok(request.response_format.json_schema.required.includes("global"));
-  return {response:{global:{summary:"A source-linked defensive summary.",ids:[0]},topics:[{topic:a.topic,summary:"Invalid citation",ids:[9]}]}};
+  return {response:{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",ids:[0]},topics:[{topic:a.topic,summary:"Invalid citation",ids:[9]}]}};
  }};
  const NEWS_KV={get:async()=>null,put:async()=>{}};
  const snapshot=await refresh({GEMINI_API_KEY:"test-key",AI,NEWS_KV},{
@@ -30,7 +30,7 @@ test("refresh uses a validated Workers AI brief after Gemini fails",async t=>{
  });
  assert.equal(diagnostics.gemini,"unavailable");
  assert.equal(diagnostics.synthesisProvider,"workers_ai");
- assert.deepEqual(snapshot.synthesis,{global:{summary:"A source-linked defensive summary.",evidence:[a.url]},topics:[]});
+ assert.deepEqual(snapshot.synthesis,{global:{summary:"A source-linked defensive summary.",implications:"Review the vendor advisory for affected versions.",evidence:[a.url]},topics:[]});
 });
 
 test("Gemini bad requests log safe categories and probe with synthetic text", async t=>{
