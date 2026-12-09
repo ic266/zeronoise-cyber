@@ -2,12 +2,11 @@ import {collect} from "./feeds.js";
 import {correlate,dedupe} from "./intelligence.js";
 import {synthesize,synthesizeWithWorkersAI} from "./gemini.js";
 import {enrich} from "./enrichment.js";
-import {buildBriefs,questions} from "./analyst.js";
 import {archiveSnapshot,archiveDates,dayKey} from "./archive.js";
 const headers={"content-type":"application/json; charset=utf-8","x-content-type-options":"nosniff","cache-control":"no-store","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 export function validSnapshot(x){return !!x&&Number.isFinite(Date.parse(x.updatedAt))&&Array.isArray(x.items)&&Array.isArray(x.failed)&&Array.isArray(x.correlations);}
-export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now=Date.now(),diagnostics={},briefFn=buildBriefs}={}){
+export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now=Date.now(),diagnostics={}}={}){
  diagnostics.stage="storage_check";
  if(!env.NEWS_KV)throw Error("NEWS_KV missing");
  diagnostics.stage="collection";
@@ -33,8 +32,7 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  }
  diagnostics.stage="processing";
  const correlations=correlate(items);
- let briefs={};try{if(geminiKey)briefs=await briefFn(combined,correlations,synthesisEnv,previous?.briefs||{});}catch{console.warn("Brief generation unavailable");}
- const snapshot={briefs,updatedAt:new Date(now).toISOString(),items:combined,failed,sources:sources.map(({source,count,reason})=>({source,count,reason})),correlations,synthesis};
+ const snapshot={updatedAt:new Date(now).toISOString(),items:combined,failed,sources:sources.map(({source,count,reason})=>({source,count,reason})),correlations,synthesis};
  diagnostics.stage="kv_write";
  await env.NEWS_KV.put("snapshot",JSON.stringify(snapshot));
  try{await archiveSnapshot(env.NEWS_KV,snapshot,now);}catch{console.warn("Archive write unavailable");}
@@ -86,7 +84,7 @@ export default {
   }catch(e){return json({error:"Refresh failed; previous snapshot preserved",diagnostics:e.diagnostics??{reason:"refresh_error"}},503);}
  }
  if(request.method!=="GET")return json({error:"Method not allowed"},405,{allow:"GET"});
- if(path!=="/api/health"&&path!=="/api/intel"&&path!=="/api/analyst"&&path!=="/api/archive")return json({error:"Not found"},404);
+ if(path!=="/api/health"&&path!=="/api/intel"&&path!=="/api/archive")return json({error:"Not found"},404);
  if(!env.NEWS_KV)return json({error:"Intelligence storage not configured"},503);
  try{
  const params=new URL(request.url).searchParams;
@@ -95,7 +93,7 @@ export default {
  if(!validSnapshot(snapshot))return json({error:"Awaiting first valid scheduled refresh"},503);
  const stale=Date.now()-Date.parse(snapshot.updatedAt)>3*3600000;
  if(path==="/api/health")return json({status:stale?"stale":snapshot.failed.length?"degraded":"ready",updatedAt:snapshot.updatedAt,failed:snapshot.failed},stale?503:200);
- if(path==="/api/analyst"){const url=params.get("url"),q=params.get("question");if(!url||url.length>2048||!questions.includes(q))return json({error:"Invalid article or question"},400);if(!snapshot.items.some(x=>x.url===url))return json({error:"Article not in current snapshot"},404);const answer=Object.hasOwn(snapshot.briefs||{},url)?snapshot.briefs[url]?.answers?.[q]:null;return answer?json(answer):json({error:"AI answer not available in this snapshot; consult source evidence."},404);}
+ // Older snapshots may still contain private cached briefs.
  const {briefs,...publicSnapshot}=snapshot;return json({...publicSnapshot,stale});
  }catch{return json({error:"Intelligence temporarily unavailable"},503);}
  },
