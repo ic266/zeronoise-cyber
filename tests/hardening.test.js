@@ -13,9 +13,12 @@ test("reject empty feed",()=>assert.throws(()=>parseFeed("<rss><channel></channe
 test("reject future date",()=>assert.throws(()=>parseFeed(rss.replace("2026-12-07","2027-12-07"),"A",now)));
 test("bounded response",async()=>{await assert.rejects(boundedText(new Response("12345"),4));});
 test("Atom alternate link",()=>{const xml='<feed><entry><title>News</title><link rel="self" href="https://example.com/self"/><link rel="alternate" href="https://example.com/article"/><updated>2026-12-07T00:00:00Z</updated></entry></feed>';assert.equal(parseFeed(xml,"A",now)[0].url,"https://example.com/article");});
-test("reject invalid citations",()=>assert.equal(validateSynthesis({global:{summary:"x",ids:[99]}},[report]),null));
+test("reject invalid citations",()=>assert.equal(validateSynthesis({global:{summary:"x",implications:"y",ids:[99]}},[report]),null));
 test("reject cross-topic citation",()=>assert.equal(validateSynthesis({topics:[{topic:"Other",summary:"x",ids:[0]}]},[report]),null));
-test("deduplicate evidence",()=>assert.equal(validateSynthesis({global:{summary:"x",ids:[0,0]}},[report]).global.evidence.length,1));
+test("deduplicate evidence",()=>assert.equal(validateSynthesis({global:{summary:"x",implications:"y",ids:[0,0]}},[report]).global.evidence.length,1));
+test("global brief requires a distinct takeaway",()=>{
+ for(const implications of [undefined,"  ","x"])assert.equal(validateSynthesis({global:{summary:"x",implications,ids:[0]}},[report]),null);
+});
 test("API fails closed without storage",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/health"),{})).status,503));
 test("API rejects POST",async()=>assert.equal((await worker.fetch(new Request("https://example.com/api/intel",{method:"POST"}),{})).status,405));
 test("total failure preserves previous snapshot",async()=>{let wrote=false;await assert.rejects(refresh({NEWS_KV:{put:async()=>{wrote=true;}}},{collectFn:async()=>({items:[],failed:["A"]})}));assert.equal(wrote,false);});
