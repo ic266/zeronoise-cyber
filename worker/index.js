@@ -1,6 +1,7 @@
 import {collect} from "./feeds.js";
 import {correlate,dedupe} from "./intelligence.js";
 import {synthesize} from "./gemini.js";
+import {enrich} from "./enrichment.js";
 const headers={"content-type":"application/json; charset=utf-8","x-content-type-options":"nosniff","cache-control":"no-store","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 export function validSnapshot(x){return !!x&&Number.isFinite(Date.parse(x.updatedAt))&&Array.isArray(x.items)&&Array.isArray(x.failed)&&Array.isArray(x.correlations);}
@@ -16,14 +17,14 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  const previous=await env.NEWS_KV.get("snapshot","json");
  diagnostics.stage="processing";
  const retained=validSnapshot(previous)?previous.items.filter(x=>failed.includes(x.source)&&Date.parse(x.published)>=now-7*86400000).map(x=>({...x,retained:true})):[];
- const combined=dedupe([...items,...retained]).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150);
+ const combined=dedupe([...items,...retained]).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150).map(enrich);
  diagnostics.stage="synthesis";
  const geminiKey=env.GEMINI_API_KEY||env.Gemini_API_key;
  const synthesisEnv=geminiKey===env.GEMINI_API_KEY?env:{...env,GEMINI_API_KEY:geminiKey};
  let synthesis=null;try{synthesis=await synthesizeFn(items,synthesisEnv);}catch{console.error("Synthesis failed");}
  diagnostics.gemini=synthesis?"ready":geminiKey?"unavailable":"not_configured";
  diagnostics.stage="processing";
- const snapshot={updatedAt:new Date(now).toISOString(),items:combined,failed,correlations:correlate(items),synthesis};
+ const snapshot={updatedAt:new Date(now).toISOString(),items:combined,failed,sources:sources.map(({source,count,reason})=>({source,count,reason})),correlations:correlate(items),synthesis};
  diagnostics.stage="kv_write";
  await env.NEWS_KV.put("snapshot",JSON.stringify(snapshot));
  diagnostics.stage="complete";
