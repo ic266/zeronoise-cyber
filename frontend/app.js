@@ -1,4 +1,4 @@
-import {topic as classifyTopic} from "/topics.js";
+import {topic as classifyTopic} from "./topics.js";
 const by=id=>document.getElementById(id), make=(tag,value,parent,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;};
 const link=(url,label,parent)=>{try{const u=new URL(url);if(u.protocol!=="https:"||u.username||u.password)return;const a=make("a",label,parent);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}catch{}};
 const topics=["All","Threats & Breaches","Cyber Intel","Vulnerabilities","Investigations","Enterprise Sec","Policy & Privacy","Other"];

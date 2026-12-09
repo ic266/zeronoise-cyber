@@ -6,7 +6,7 @@ export function safeUrl(value) {
  u.hash=""; for(const k of [...u.searchParams.keys()]) if(/^utm_|^(fbclid|gclid)$/i.test(k)) u.searchParams.delete(k); return u.href;
  } catch { return null; }
 }
-export {topic} from "../public/topics.js";
+export {topic} from "../frontend/topics.js";
 export function dedupe(items) {
  const seen=new Set(); return items.filter(x=>{const k=x.url;if(!k||seen.has(k))return false;seen.add(k);return true;});
 }
