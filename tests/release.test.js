@@ -19,7 +19,8 @@ test("refresh uses a validated Workers AI brief after Gemini fails",async t=>{
  t.mock.method(console,"error",()=>{});
  const diagnostics={};
  const AI={run:async (_model,request)=>{
-  assert.equal(request.response_format.type,"json_object");
+  assert.equal(request.response_format.type,"json_schema");
+  assert.ok(request.response_format.json_schema.required.includes("global"));
   return {response:{global:{summary:"A source-linked defensive summary.",ids:[0]},topics:[{topic:a.topic,summary:"Invalid citation",ids:[9]}]}};
  }};
  const NEWS_KV={get:async()=>null,put:async()=>{}};
