@@ -1,0 +1,8 @@
+# Release operations
+
+- Analyst answers: five bounded defensive questions, cached during refresh for up to two new articles per cycle. No public endpoint triggers Gemini. Citation IDs must match the supplied article or correlated reports. This is an excerpt-based preview, not full-text analysis or unrestricted chat. Prior answers can be reused when the article text is unchanged.
+- Correlations: explicit CVE and actor identifiers in title or excerpt. Shared identifiers do not establish same incident, independent confirmation or attribution.
+- Access: only publisher-declared schema:isAccessibleForFree RSS metadata is used; unknown otherwise. No article scraping or paywall bypass.
+- Archive: UTC daily KV snapshots, up to 600 deduplicated articles per day, 30-day expiry. Starts with first successful new refresh. No historical backfill. Archive failures do not prevent live snapshot collection.
+- Deployment: GitHub workflow requires production environment secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Use least-privilege account-scoped Workers deployment credentials and review environment protection. Never commit token values. CI and deployment are separate. Verify health and archive after deployment; rollback through Cloudflare version history if needed.
+- Remaining acceptance: verify actual new feed reachability, live Gemini availability, desktop/mobile interactions, archive writes and deployment credentials.

@@ -1,3 +1,10 @@
+
+export function selectEvidence(items,limit=30){
+ const groups=new Map();
+ for(const x of items){const key=x.topic||"Other";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
+ const out=[];while(out.length<limit&&[...groups.values()].some(x=>x.length)){for(const g of groups.values()){if(g.length&&out.length<limit)out.push(g.shift());}}
+ return out;
+}
 export function validateSynthesis(output,items){
  const evidence=items.slice(0,30);
  const valid=x=>x&&typeof x.summary==="string"&&x.summary.trim().length>0&&x.summary.length<=1000&&Array.isArray(x.ids)&&x.ids.length>0&&x.ids.length<=30&&x.ids.every(i=>Number.isInteger(i)&&i>=0&&i<evidence.length);
@@ -16,7 +23,8 @@ export async function synthesize(items,env,fetcher=fetch) {
  // Use the replacement directly for deployments still configured with the retired model.
  const model=!configuredModel||configuredModel==="gemini-2.5-flash"?"gemini-3.5-flash-lite":configuredModel;
  if(!/^[a-z0-9.-]+$/i.test(model))throw Error("Invalid model");
- const evidence=items.slice(0,30).map((x,i)=>({id:i,title:x.title,excerpt:x.excerpt,source:x.source,status:x.status,topic:x.topic}));
+ const selected=selectEvidence(items);
+ const evidence=selected.map((x,i)=>({id:i,title:x.title,excerpt:x.excerpt,source:x.source,status:x.status,topic:x.topic}));
  let requestHeaders;
  try {
   requestHeaders=new Headers({"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY});
@@ -43,7 +51,7 @@ export async function synthesize(items,env,fetcher=fetch) {
    return null;
   }
   const output=(candidate.content?.parts??[]).filter(part=>!part.thought&&typeof part.text==="string").map(part=>part.text).join("");
-  return validateSynthesis(JSON.parse(output||"null"),items);
+  return validateSynthesis(JSON.parse(output||"null"),selected);
  } catch {
   console.warn(JSON.stringify({event:"gemini_invalid_json"}));
   return null;
