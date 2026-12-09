@@ -48,10 +48,26 @@ export function parseFeed(raw,source,now=Date.now()){
  return items.sort((a,b)=>b.published.localeCompare(a.published)).slice(0,25);
 }
 export async function collect(fetcher=fetch){
- const results=await Promise.allSettled(feeds.map(async ([source,url])=>{
- const response=await fetcher(url,{signal:AbortSignal.timeout(12000),redirect:"error"});
- if(!response.ok)throw Error("Feed HTTP "+response.status);
- return parseFeed(await boundedText(response),source);
+ const diagnostics=await Promise.all(feeds.map(async ([source,url])=>{
+  const start=Date.now();let stage="fetch",httpStatus=null;
+  const finish=(reason,items=[])=>({source,stage,reason,httpStatus,items,elapsedMs:Date.now()-start});
+  try{
+   const response=await fetcher(url,{signal:AbortSignal.timeout(12000),redirect:"manual"});
+   httpStatus=response.status;
+   if(response.status>=300&&response.status<400){await response.body?.cancel();return finish("redirect_blocked");}
+   if(!response.ok){await response.body?.cancel();return finish("http_error");}
+   stage="body";
+   const raw=await boundedText(response);
+   stage="parse";
+   const items=parseFeed(raw,source);
+   stage="complete";
+   return finish("ok",items);
+  }catch(e){
+   const known={"Feed too large":"feed_too_large","Missing body":"missing_body","Invalid feed":"invalid_feed","Too many XML tags":"too_many_tags","Invalid XML nesting":"invalid_xml_nesting","Malformed XML":"malformed_xml","Unsupported feed":"unsupported_feed","No valid entries":"no_valid_entries"};
+   const reason=e?.name==="TimeoutError"||e?.name==="AbortError"?"timeout":Object.hasOwn(known,e?.message)?known[e.message]:stage+"_error";
+   return finish(reason);
+  }
  }));
- return {items:dedupe(results.flatMap(x=>x.status==="fulfilled"?x.value:[])).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,60),failed:feeds.filter((_,i)=>results[i].status==="rejected").map(x=>x[0])};
+ const sources=diagnostics.map(({items,...d})=>({...d,count:items.length}));
+ return {items:dedupe(diagnostics.flatMap(d=>d.items)).sort((a,b)=>b.published.localeCompare(a.published)).slice(0,60),failed:diagnostics.filter(d=>d.reason!=="ok").map(d=>d.source),sources};
 }
