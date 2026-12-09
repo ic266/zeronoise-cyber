@@ -12,6 +12,8 @@ const indexedSources = {
 const newsFeed = source => "https://news.google.com/rss/search?" + new URLSearchParams({
  q:indexedSources[source].query, hl:"en-US", gl:"US", ceid:"US:en",
 });
+export const indexedFeeds=Object.keys(indexedSources).map(source=>[source,newsFeed(source)]);
+export const indexedFeedKey=source=>"headline-feed:"+source.toLowerCase().replaceAll(" ","-");
 export const feeds=[
  ["CISA","https://www.cisa.gov/cybersecurity-advisories/all.xml"],
  ["SecurityWeek","https://www.securityweek.com/feed/"],
@@ -28,8 +30,7 @@ export const feeds=[
  ["UK NCSC","https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"],
  ["Schneier on Security","https://www.schneier.com/feed/atom/"],
  ["AWS Security","https://aws.amazon.com/blogs/security/feed/"],
- [wsjPro,newsFeed(wsjPro)],
- [politicoPro,newsFeed(politicoPro)],
+ ...indexedFeeds,
  [media404,"https://www.404media.co/rss/"],
 ];
 const parser=new XMLParser({ignoreAttributes:false,processEntities:false,parseTagValue:false});
@@ -108,7 +109,7 @@ async function classify404Access(item,fetcher){
    :"Publisher-declared visibility on the article page.";
  }catch{/* Keep access unknown when the publisher page cannot be checked. */}
 }
-export async function collect(fetcher=fetch){
+export async function collect(fetcher=fetch,cache){
  const fetchFeed=async ([source,url])=>{
   const start=Date.now();let stage="fetch",httpStatus=null;
   const finish=(reason,items=[])=>({source,stage,reason,httpStatus,items,elapsedMs:Date.now()-start});
@@ -129,8 +130,17 @@ export async function collect(fetcher=fetch){
    return finish(reason);
   }
  };
+ const fetchWithCache=async feed=>{
+  const result=await fetchFeed(feed);
+  if(result.reason==="ok"||!cache||!Object.hasOwn(indexedSources,result.source))return result;
+  try{
+   const raw=await cache.get(indexedFeedKey(result.source));
+   if(raw)return {...result,stage:"cache",reason:"ok",items:parseFeed(raw,result.source)};
+  }catch{/* Preserve the upstream failure when the cache is unavailable or stale. */}
+  return result;
+ };
  const diagnostics=[];
- for(let i=0;i<feeds.length;i+=5)diagnostics.push(...await Promise.all(feeds.slice(i,i+5).map(fetchFeed)));
+ for(let i=0;i<feeds.length;i+=5)diagnostics.push(...await Promise.all(feeds.slice(i,i+5).map(fetchWithCache)));
  const mediaItems=diagnostics.find(d=>d.source===media404).items.slice(0,15);
  for(let i=0;i<mediaItems.length;i+=5)await Promise.all(mediaItems.slice(i,i+5).map(item=>classify404Access(item,fetcher)));
  const sources=diagnostics.map(({items,...d})=>({...d,count:items.length}));

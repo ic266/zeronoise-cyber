@@ -1,6 +1,8 @@
 name: Production deploy
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "24 */2 * * *"
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -8,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zeronoise-production
+  group: zeronoise-production-${{ github.event_name == 'schedule' && 'feed-cache' || 'deploy' }}
   cancel-in-progress: false
 jobs:
   deploy:
@@ -29,6 +31,9 @@ jobs:
       - run: npm test
       - run: npx wrangler deploy --dry-run
       - run: npm audit --audit-level=high
+      - name: Cache subscription headlines
+        continue-on-error: true
+        run: node scripts/cache-headline-feeds.js
       - name: Deploy if credentials configured
         shell: bash
         run: |
@@ -39,3 +44,17 @@ jobs:
           npm run deploy
       - name: Verify public endpoint responds
         run: curl --fail --silent --show-error --retry 3 https://z.zero-noise.workers.dev/api/intel -o /tmp/intel.json
+  cache-headlines:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: node scripts/cache-headline-feeds.js

@@ -6,7 +6,7 @@ import {archiveSnapshot,archiveDates,dayKey} from "./archive.js";
 const headers={"content-type":"application/json; charset=utf-8","x-content-type-options":"nosniff","cache-control":"no-store","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 export function validSnapshot(x){return !!x&&Number.isFinite(Date.parse(x.updatedAt))&&Array.isArray(x.items)&&Array.isArray(x.failed)&&Array.isArray(x.correlations);}
-export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now=Date.now(),diagnostics={}}={}){
+export async function refresh(env,{collectFn=()=>collect(fetch,env.NEWS_KV),synthesizeFn=synthesize,now=Date.now(),diagnostics={}}={}){
  diagnostics.stage="storage_check";
  if(!env.NEWS_KV)throw Error("NEWS_KV missing");
  diagnostics.stage="collection";

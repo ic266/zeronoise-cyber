@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseFeed,boundedText,feeds,collect} from "../worker/feeds.js";
+import {parseFeed,boundedText,feeds,collect,indexedFeedKey} from "../worker/feeds.js";
 import {validateSynthesis} from "../worker/gemini.js";
 import worker,{refresh} from "../worker/index.js";
 const now=Date.parse("2026-12-08T00:00:00Z");
@@ -39,6 +39,13 @@ test("expanded collection isolates failures, bounds concurrency and preserves ac
  const published=new Date().toISOString();
  const row=(title,url,metadata="")=>`<item><title>${title}</title><link>${url}</link><pubDate>${published}</pubDate>${metadata}</item>`;
  const feed=(rows)=>new Response("<rss><channel>"+rows.join("")+"</channel></rss>");
+ const cache={get:async key=>{
+  assert.equal(key,indexedFeedKey("WSJ Pro Cybersecurity"));
+  return feed([
+   row("Security article - WSJ","https://news.google.com/rss/articles/wsj",'<source url="https://www.wsj.com">WSJ</source>'),
+   row("Wrong publisher","https://news.google.com/rss/articles/wrong",'<source url="https://example.com">Other</source>'),
+  ]).text();
+ }};
  const collectFn=()=>collect(async url=>{
   active++;peak=Math.max(peak,active);
   await new Promise(r=>setTimeout(r,1));
@@ -46,10 +53,7 @@ test("expanded collection isolates failures, bounds concurrency and preserves ac
   const index=feeds.findIndex(entry=>entry[1]===url);
   const source=feeds[index]?.[0];
   if(index===0)return new Response("",{status:503});
-  if(source==="WSJ Pro Cybersecurity")return feed([
-   row("Security article - WSJ","https://news.google.com/rss/articles/wsj",'<source url="https://www.wsj.com">WSJ</source>'),
-   row("Wrong publisher","https://news.google.com/rss/articles/wrong",'<source url="https://example.com">Other</source>'),
-  ]);
+  if(source==="WSJ Pro Cybersecurity")return new Response("",{status:503});
   if(source==="POLITICO Pro Cybersecurity")return feed([
    row("Article | Cyber policy - POLITICO Pro","https://news.google.com/rss/articles/politico",'<source url="https://subscriber.politicopro.com">POLITICO Pro</source>'),
    row("Article | Budget outlook - POLITICO Pro","https://news.google.com/rss/articles/budget",'<source url="https://subscriber.politicopro.com">POLITICO Pro</source>'),
@@ -59,7 +63,7 @@ test("expanded collection isolates failures, bounds concurrency and preserves ac
   const visibility=new URL(url).pathname.split("/")[1];
   if(visibility==="unavailable")return new Response("",{status:403});
   return new Response('<article class="post post-access-'+visibility+'"></article>');
- });
+ },cache);
  const snapshot=await refresh({NEWS_KV:{get:async()=>null,put:async()=>{}}},{collectFn,synthesizeFn:async()=>null});
  assert.equal(snapshot.sources.length,18);
  assert.equal(snapshot.items.length,20);
