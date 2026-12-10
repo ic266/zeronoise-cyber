@@ -27,7 +27,7 @@
 - [PR #22](https://github.com/ic266/zeronoise-cyber/pull/22) deployed the revised exploitation wording. All 150 live reports returned the updated classification version. The December 9 UTC closed archive was migrated with the released backfill code. The migration preserved its 215 stored records, timestamp and expiration. The public archive displayed 191 reports from configured sources.
 - A refresh rehearsal used the Workers AI provider and a copy of the production snapshot. It reviewed six ambiguous reports, retained 150 distinct URLs and produced a source-linked AI brief. The rehearsal writes went to an in-memory store.
 
-- Adopted the brand catchphrase “Maximum signal. Zero noise.” below the dashboard title.
+- [PR #24](https://github.com/ic266/zeronoise-cyber/pull/24) adopted the brand catchphrase “Maximum signal. Zero noise.” below the dashboard title. All 58 tests passed. After the [production deploy](https://github.com/ic266/zeronoise-cyber/actions/runs/48550296764), the public homepage returned the new catchphrase in the masthead.
 
 ## Keeping this log current
 
