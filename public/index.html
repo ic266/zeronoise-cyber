@@ -12,9 +12,36 @@
   </figure>
 </header>
 <div class="navigation"><nav id="topics" aria-label="Topic filters"></nav></div>
-<main><div class="filters"><label>Snapshot<select id="archive-day"><option value="">Live intelligence</option></select></label><label>Search<input id="search" type="search" placeholder="CVE, headline, source"></label><label>Source<select id="source"><option value="">All sources</option></select></label><label>Report evidence<select id="report-evidence"><option value="">All evidence types</option></select></label><label>Reporting<select id="filter"><option value="">All reporting</option><option>REPORTED</option><option>ALLEGATION</option></select></label><button id="reset">Reset filters</button></div>
+<main>
+<div class="dashboard-toolbar">
+  <button id="toggle-filters" type="button" aria-expanded="true">Filters</button>
+  <label>Snapshot <select id="archive-day"><option value="">Live intelligence</option></select></label>
+  <label>Search <input id="search" type="search" placeholder="CVE, headline, source"></label>
+</div>
+<div class="dashboard-layout">
+  <aside id="filter-sidebar" aria-label="Intelligence filters">
+    <div id="filters-panel" class="filters-panel">
+      <div class="sidebar-heading">
+        <h2 id="filters-title">Intelligence filters</h2>
+        <button id="close-filters" type="button">Close</button>
+      </div>
+      <button id="reset" type="button">Clear filters</button>
+      <label for="time-frame">Time frame</label>
+      <select id="time-frame"><option value="">Current snapshot</option><option value="24h">24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="custom">Custom range</option></select>
+      <div id="custom-dates" hidden>
+        <label>From (UTC) <input id="date-start" type="date"></label>
+        <label>Through (UTC) <input id="date-end" type="date"></label>
+      </div>
+      <div id="range-status" role="status"></div>
+      <div id="facet-groups"></div>
+      <label>Report evidence <select id="report-evidence"><option value="">All evidence types</option></select></label>
+      <label>Reporting <select id="filter"><option value="">All reporting</option><option>REPORTED</option><option>ALLEGATION</option></select></label>
+    </div>
+  </aside>
+  <dialog id="filter-drawer" aria-label="Intelligence filters"></dialog>
+  <div id="dashboard-content">
 <section id="synthesis" aria-live="polite"></section><section id="intelligence-feed">
   <div class="feed-heading"><h2 id="feed-title">Latest intelligence</h2><span id="count" role="status"></span></div>
   <section id="items" aria-labelledby="feed-title" tabindex="0"></section>
 </section>
-<section id="correlations-panel" class="correlations"><h2>Cross-source correlations</h2><div id="correlations"></div></section></main><footer>Reporting is not independent verification. AI-assisted summaries require analyst review.</footer></body></html>
+<section id="correlations-panel" class="correlations"><h2>Cross-source correlations</h2><div id="correlations"></div></section></div></div></main><footer>Reporting is not independent verification. AI-assisted summaries require analyst review.</footer></body></html>

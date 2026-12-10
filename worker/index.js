@@ -1,3 +1,4 @@
+import {withFacets} from "../frontend/facets.js";
 import {collect,feedSources} from "./feeds.js";
 import {correlate,dedupe} from "./intelligence.js";
 import {synthesize,synthesizeWithWorkersAI} from "./gemini.js";
@@ -27,8 +28,9 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  const previous=await env.NEWS_KV.get("snapshot","json");
  diagnostics.stage="processing";
  const retained=validSnapshot(previous)?previous.items.filter(x=>failed.includes(x.source)&&Date.parse(x.published)>=now-7*86400000).map(x=>({...x,retained:true})):[];
+ const previousByUrl=new Map((validSnapshot(previous)?previous.items:[]).map(item=>[item.url,item]));
  const combined=dedupe([...items,...retained]).filter(x=>feedSources.has(x.source))
-  .sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150).map(enrich);
+  .sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150).map(item=>withFacets(enrich(item),previousByUrl.get(item.url)));
  if(!combined.length)throw Error("No feed results; preserving cache");
  diagnostics.stage="synthesis";
  const geminiKey=env.GEMINI_API_KEY||env.Gemini_API_key;

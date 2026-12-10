@@ -1,0 +1,9 @@
+# Intelligence filters
+
+The sidebar supports topics, countries, country involvement, threat actors, industries, threat status, and the configured publishers. Select any number of values in a category. A report must match at least one selected value in each active category. When countries and roles are selected together, a single country-role association must satisfy both selections. The existing topic navigation, search, report evidence, and reporting filters also apply. Reports are always ordered by publication time, newest first.
+
+The 24-hour, 7-day, and 30-day options are rolling windows. A custom range uses inclusive UTC dates. Live view combines the current snapshot with available archive snapshots for the specified window, deduplicating by URL and favoring the current item. An explicitly selected archive day narrows the view to that snapshot. Archive retention and coverage limit how far back results can go.
+
+The refresh stores versioned, multi-value facets in the existing KV records. Classification uses conservative rules on the source headline and excerpt. A country is associated with an explicitly matched role and a source-reported or uncertain confidence marker. A suspected origin is always uncertain. Empty categories appear under Unknown. Facets represent cues in the available reporting and can undercount categories that use different wording.
+
+Unchanged live items reuse their stored facets. The daily archive write fills missing facets for up to the existing 600-report cap, and the browser classifies older legacy items as it reads them. There is no separate archive migration, no change to the two-hour synchronization schedule, and no AI usage for classification or filtering. A date range can read up to 30 existing archive days in batches of four, with completed historical days cached in the browser for the session.
