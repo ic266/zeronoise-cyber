@@ -8,7 +8,7 @@ Production uses Worker `z`, serves assets from `public/`, and reads the `snapsho
 2. Run `npx wrangler login` on an authorized machine and confirm the intended account with `npx wrangler whoami`.
 3. For a production redeploy, reuse the namespace ID in `wrangler.toml`. For a separate environment, create its own Worker and KV namespace and bind that namespace as `NEWS_KV` in its configuration.
 4. For manual refresh, configure a high-entropy Worker secret named `ADMIN_REFRESH_TOKEN` (minimum 32 characters) using `npx wrangler secret put ADMIN_REFRESH_TOKEN`. Reuse the existing secret on redeploy. The optional briefing uses `GEMINI_API_KEY`; the Worker also recognizes the older `Gemini_API_key` binding.
-5. Confirm the Cloudflare Access application covers the production hostname and `/api/admin/refresh`, with a Service Auth policy allowing the intended service token. Access policy is managed outside this repository. [Cloudflare service tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)
+5. Confirm the Cloudflare Access application covers the production hostname and `/api/admin/refresh`, with a Service Auth policy allowing the intended service token. The Cloudflare Access application `zeronoise-cyber - Cloudflare Workers` is managed in Cloudflare. Its public path overrides are `/`, `/index.html`, `/styles.css`, `/app.js`, `/api/intel`, `/api/health`, and `/api/archive`. The exact archive path also handles the `day` query parameter. Keep `/api/admin/refresh` protected by Access and the Worker token. [Cloudflare service tokens](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)
 6. Run `npm run deploy`. Verify the public endpoints below after the next scheduled run or an authorized manual refresh. See the [security review](security-review.md) for outstanding release checks, including edge rate limiting.
 
 ## Run a diagnostic refresh from PowerShell
@@ -49,12 +49,16 @@ The response body includes nested `diagnostics.sources` on runs that complete co
 $base = 'https://z.zero-noise.workers.dev'
 $health = Invoke-RestMethod "$base/api/health" -SkipHttpErrorCheck
 $intel = Invoke-RestMethod "$base/api/intel" -SkipHttpErrorCheck
+$archive = Invoke-RestMethod "$base/api/archive"
+$archive.days
 $health | Select-Object status, updatedAt, failed
 $intel | Select-Object updatedAt, stale, failed
 $intel.items | Group-Object source | Select-Object Name, Count
 ```
 
 Compare both public timestamps with the refresh response’s `updatedAt`. Allow for KV propagation and retry the public reads if they still show the prior timestamp. Open the dashboard and confirm its update time and source coverage. A retained article can appear for a failed feed, so check `failed` alongside the article counts.
+
+The archive list should respond with JSON without a sign-in. Its dates cover up to 30 UTC calendar days, with December 9, 2026 as the earliest allowed date. To verify a saved day, open it in Snapshot or request `/api/archive?day=YYYY-MM-DD`. A date in the window can have zero saved reports. A date outside the window returns HTTP 400.
 
 Health returns HTTP 503 for missing storage, an unavailable or invalid snapshot, or a snapshot older than three hours. With a valid stale snapshot, the intel endpoint can still serve articles with `stale: true`. Health reports feed freshness and failures independently of Gemini, so a healthy feed snapshot can coexist with an unavailable briefing.
 

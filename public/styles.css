@@ -65,3 +65,15 @@ header {
   .masthead { padding-block: 0; }
   .globe canvas { height: 205px; }
 }
+
+#items{
+  max-height:clamp(16rem,60vh,40rem);
+  max-height:clamp(16rem,60dvh,40rem);
+  overflow-y:auto;
+  align-content:start;
+  scrollbar-gutter:stable;
+  padding:8px;
+  border:1px solid var(--line);
+  border-radius:8px;
+}
+#items:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}

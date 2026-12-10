@@ -12,6 +12,12 @@
 | Feed replacement and production check | BleepingComputer returned HTTP 403 from the production Worker. SecurityWeek replaced it. The recorded production check found six successful feeds and 60 displayed reports, including 10 from SecurityWeek. [Feed change](https://github.com/ic266/zeronoise-cyber/commit/be998a3cdaa98f172fd2d00a2f61abf9538c2f77) · [Recorded result](https://github.com/ic266/zeronoise-cyber/commit/a72fd48a4add2322233ccf2addb4b58cd851a6bb) |
 | Operations handoff | Added the protected PowerShell refresh procedure, diagnostic interpretation and public snapshot checks. Updated the security review to identify the scope of the production check. [Deployment guide](deployment.md) · [Security review](security-review.md) |
 
+## December 9, 2026 (Eastern time)
+
+- Confined Latest Intelligence to a keyboard-focusable scroll panel on every topic and moved Cross-source correlations above it in Vulnerabilities.
+- Restored public archive reads by adding the exact `/api/archive` path to the Cloudflare Access application. The dashboard opened the December 9 UTC snapshot with 191 reports. An unauthenticated manual refresh still went to Cloudflare Access.
+- Set December 9, 2026 UTC as the earliest Snapshot date, within the existing 30-day window. The live archive API returned December 9 and 10 UTC and rejected December 8.
+
 ## Keeping this log current
 
 For each production change or incident, record the date and time zone, what changed, why, the commit or pull request, what was checked and the observed result. Include a follow-up when the cause or outcome is still unknown. For dashboard-only changes, identify the Worker or Access application and summarize the setting changed. Keep credentials and raw request headers out of the record.
