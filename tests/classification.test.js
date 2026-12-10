@@ -68,11 +68,11 @@ test("active exploitation requires an affirmative observed statement",()=>{
 
 test("AI fallback accepts allowlisted subject labels with exact quotes and cannot set threat status",async()=>{
   const report=withFacets({title:"Incident update",excerpt:"Researchers uncovered covert access to diplomatic communications."});
-  const results=await classifyWithAI([report],{run:async()=>({response:{reports:[{id:0,assignments:[
+  const results=await classifyWithAI([report],{run:async()=>({response:{reports:{0:[
     {label:"Espionage",quote:"covert access to diplomatic communications"},
     {label:"Vulnerabilities",quote:"fabricated security flaw"},
     {label:"Active exploitation",quote:"Researchers uncovered covert access"},
-  ]}]}})});
+  ]}}})});
   const [classified]=results;
   assert.equal(classified.topic,"Cyber Intel");
   assert.deepEqual(classified.facets.topics,["Espionage"]);
@@ -82,6 +82,18 @@ test("AI fallback accepts allowlisted subject labels with exact quotes and canno
   assert.equal(withFacets({...report,excerpt:"A different story."},classified).topic,"Other");
   assert.strictEqual((await classifyWithAI([report],{run:async()=>{throw Error("offline");}}))[0],report);
   assert.equal(withFacets({title:"Routine newsletter"}).topic,"Other");
+});
+
+test("AI requires a response slot per report and keeps a missing slot eligible for review",async()=>{
+  const first=withFacets({title:"Morning update",excerpt:"Analysts documented covert collection of diplomatic correspondence."});
+  const second=withFacets({title:"Evening update",excerpt:"Analysts reported a separate matter."});
+  const reviewed=await classifyWithAI([first,second],{run:async (_model,request)=>{
+    assert.deepEqual(request.response_format.json_schema.properties.reports.required,["0","1"]);
+    return {response:{reports:{0:[{label:"Espionage",quote:"covert collection of diplomatic correspondence"}]}}};
+  }});
+  assert.equal(reviewed[0].topic,"Cyber Intel");
+  assert.equal(reviewed[0].classification.aiReviewed,true);
+  assert.strictEqual(reviewed[1],second);
 });
 
 test("refresh classifies before synthesis and persists live, current-day and historical reports",async()=>{

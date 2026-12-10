@@ -24,6 +24,9 @@
 
 - Verified [PR #21](https://github.com/ic266/zeronoise-cyber/pull/21) through the [production deployment](https://github.com/ic266/zeronoise-cyber/actions/runs/48491145850). IIS2Bleed appeared under Vulnerabilities in Live Intelligence and in the December 9 UTC archive. The live review also identified additional affirmative wording used by UK NCSC and CISA. Follow-up regression coverage checks those forms alongside explicitly negated claims.
 
+- [PR #22](https://github.com/ic266/zeronoise-cyber/pull/22) deployed the revised exploitation wording. All 150 live reports returned the updated classification version. The December 9 UTC closed archive was migrated with the released backfill code. The migration preserved its 215 stored records, timestamp and expiration. The public archive displayed 191 reports from configured sources.
+- A refresh rehearsal used the Workers AI provider and a copy of the production snapshot. It reviewed six ambiguous reports, retained 150 distinct URLs and produced a source-linked AI brief. The rehearsal writes went to an in-memory store.
+
 ## Keeping this log current
 
 For each production change or incident, record the date and time zone, what changed, why, the commit or pull request, what was checked and the observed result. Include a follow-up when the cause or outcome is still unknown. For dashboard-only changes, identify the Worker or Access application and summarize the setting changed. Keep credentials and raw request headers out of the record.
