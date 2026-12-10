@@ -1,19 +1,11 @@
-import {decodeHTMLStrict} from "entities/decode";
+import {classificationVersion,withTopics,topicRules,normalizedText} from "./topics.js";
 
 const codes = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW";
 const region = new Intl.DisplayNames(["en"], {type:"region"});
 export const countries = codes.split(" ").map(code => [code, region.of(code)]).sort((a,b) => a[1].localeCompare(b[1]));
 
 const rules = {
-  topics: {
-    "Ransomware": /\bransomware\b/i,
-    "Malware": /\b(?:malware|botnet|infostealer|trojan|ransomware)s?\b/i,
-    "Vulnerabilities": /\b(?:vulnerabilit(?:y|ies)|CVE-\d{4}-\d{4,}|zero.day)\b/i,
-    "Data breaches": /\b(?:data breaches?|breached data|stolen customer data|data leak)s?\b/i,
-    "Espionage": /\b(?:cyberespionage|espionage|spying)\b/i,
-    "AI security": /\b(?:AI security|prompt injection|AI-powered cyberattacks?|AI models? security)\b/i,
-    "Geopolitics": /\b(?:geopolitic\w*|cyber sanctions|diplomatic tensions)\b/i,
-  },
+  topics: topicRules,
   actors: {
     "APT groups": /\b(?:APT\d+|APT groups?|advanced persistent threat groups?)\b/i,
     "State-sponsored actors": /\b(?:state.sponsored|state.backed|nation.state)\s+(?:threat actors?|actors?|groups?|hackers?)\b/i,
@@ -29,7 +21,7 @@ const rules = {
     "Technology": /\b(?:tech(?:nology)? (?:sector|companies|company|firm)|software (?:vendors?|companies))\b/i,
   },
   threatStatuses: {
-    "Active exploitation": /\b(?:actively exploited|active exploitation|exploited in the wild)\b/i,
+    "Active exploitation": /\b(?:actively exploit(?:ed|ing)|exploit(?:ed|ing) in the wild|active exploitation (?:was |is |has been )?(?:observed|confirmed|detected|documented)|(?:confirmed|observed|detected|documented) active exploitation|(?:added|adds|listed|lists) [^.;!?]{0,100}?(?:to|in) (?:the |its )?(?:known exploited vulnerabilities|KEV) catalog)\b/i,
     "Emerging threat": /\b(?:emerging threat|new (?:malware|ransomware) (?:campaign|strain|variant))\b/i,
     "Disclosed vulnerability": /\b(?:disclosed (?:a |the )?vulnerabilit(?:y|ies)|vulnerabilit(?:y|ies) (?:was |were )?disclosed|security advisory for CVE-)\b/i,
     "Mitigated": /\b(?:attack (?:was |has been )?mitigated|exploitation (?:was |has been )?blocked|incident (?:was |has been )?contained)\b/i,
@@ -55,13 +47,33 @@ function qualified(text,index) {
   return /\b(?:not|no|never|without|could|might|may|potential)\b[^.;!?]*$/i.test(prefix);
 }
 
-export function classifyFacets(article) {
-  const text = decodeHTMLStrict([article.title,article.excerpt].filter(Boolean).join(". "));
-  const facets = {version:1,countries:[]};
+function activeExploitation(article,pattern) {
+  if (article.status === "ALLEGATION") return null;
+  const uncertainty = /\b(?:no|none|neither|not|never|without|yet to be|whether|if|can|could|may|might|would|potential(?:ly)?|suspect\w*|unconfirm\w*|alleg\w*|claims?|reports? of|simulation|proof[- ]of[- ]concept|PoC|lab(?:oratory)?|demo(?:nstrat\w*)?|test environment|unknown|unverified|denied|ruled out|false|unclear|uncertain|no evidence)\b/i;
+  for (const field of ["title","excerpt"]) {
+    const clauses = normalizedText(article[field]).split(/[;!?]|[.]\s+|\b(?:but|however|whereas)\b/i);
+    for (const clause of clauses) {
+      if (pattern.test(clause) && !uncertainty.test(clause)) {
+        return {label:"Active exploitation",field,quote:clause.trim(),method:"rules",confidence:"source-reported"};
+      }
+    }
+  }
+  return null;
+}
+
+export function classifyFacets(input) {
+  const article = withTopics(input);
+  const text = [article.title,article.excerpt].filter(Boolean).map(normalizedText).join(". ");
+  const facets = {version:classificationVersion,countries:[],topics:article.classification.topics,threatStatusEvidence:[]};
   const attributionUncertain = article.status === "ALLEGATION" ||
     /\b(?:suspected|possible|potential|alleg\w+|claims?|reportedly|unconfirmed|believed|may|might|could)\b/i.test(text);
-  for (const [name, values] of Object.entries(rules)) {
-    facets[name] = Object.entries(values).filter(([, pattern]) => {
+  for (const name of ["actors","industries","threatStatuses"]) {
+    facets[name] = Object.entries(rules[name]).filter(([label,pattern]) => {
+      if (label === "Active exploitation") {
+        const evidence = activeExploitation(article,pattern);
+        if (evidence) facets.threatStatusEvidence.push(evidence);
+        return Boolean(evidence);
+      }
       if (name !== "threatStatuses") return pattern.test(text);
       const matches = text.matchAll(new RegExp(pattern.source,"gi"));
       return [...matches].some(match => !qualified(text,match.index));
@@ -81,11 +93,13 @@ export function classifyFacets(article) {
   return facets;
 }
 
-export function withFacets(article, previous = article) {
-  if (previous?.facets?.version === 1 && ["title","excerpt","status"].every(key => previous[key] === article[key])) {
-    return {...article,facets:previous.facets};
+export function withFacets(article,previous=article) {
+  const classified = withTopics(article,previous);
+  if (previous?.facets?.version===classificationVersion && previous.status===classified.status &&
+      previous.classification===classified.classification) {
+    return {...classified,facets:previous.facets};
   }
-  return {...article,facets:classifyFacets(article)};
+  return {...classified,facets:classifyFacets(classified)};
 }
 
 export function matchesFacets(facets, filters) {

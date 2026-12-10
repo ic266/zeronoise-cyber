@@ -6,21 +6,22 @@ import {initGlobe} from "./globe.js";
 import {reportEvidence} from "./report-evidence.js";
 import {excerptText} from "./excerpts.js";
 import {decodeHTMLStrict as articleTitle} from "entities/decode";
-import {reportTopics,topic as classifyTopic} from "./topics.js";
+import {reportTopics} from "./topics.js";
 const by=id=>document.getElementById(id), make=(tag,value,parent,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;};
 const link=(url,label,parent)=>{try{const u=new URL(url);if(u.protocol!=="https:"||u.username||u.password)return;const a=make("a",label,parent);a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";}catch{}};
 const topics=["All",...reportTopics];
 let snapshot,evidenceByUrl,selected="All";
 const countryNames = new Map(countries);
 const metadataCache = new WeakMap();
-const facetsFor = article => {
-  if (!metadataCache.has(article)) metadataCache.set(article,withFacets(article).facets);
+const metadataFor = article => {
+  if (!metadataCache.has(article)) metadataCache.set(article,withFacets(article));
   return metadataCache.get(article);
 };
 const configuredSources = feeds.map(([name]) => name);
 const sidebar = initFilters(render,loadRange);
 sidebar.setSources(configuredSources);
-const category=x=>topics.includes(x.topic)&&x.topic!=="All"&&x.topic!=="Other"?x.topic:classifyTopic(x.title+" "+excerptText(x.excerpt));
+const category = article => metadataFor(article).topic;
+const facetsFor = article => metadataFor(article).facets;
 function buttons(id,values,current,select){const root=by(id);for(const v of values){const b=make("button",id==="topics"?v.toUpperCase():v,root);b.type="button";b.setAttribute("aria-pressed",String(v===current));b.onclick=()=>{select(v);for(const el of root.children)el.setAttribute("aria-pressed",String(el===b));render();};}}
 buttons("topics",topics,selected,v=>{
  if(v!==selected)by("items").scrollTop=0;
@@ -33,12 +34,12 @@ function filtered() {
   return snapshot.items.filter(article => {
     const timestamp = Date.parse(article.published);
     return timestamp >= start && timestamp < end &&
-      (selected === "All" || category(article) === selected) &&
+      (selected === "All" || metadataFor(article).classification.sections.includes(selected)) &&
       (!active.sources.size || active.sources.has(article.source)) &&
       (!by("report-evidence").value || evidenceByUrl.get(article.url).label === by("report-evidence").value) &&
       (!by("filter").value || article.status === by("filter").value) &&
       matchesFacets(facetsFor(article),active) &&
-      [articleTitle(article.title),article.source,excerptText(article.excerpt),category(article)].join(" ").toLowerCase().includes(query);
+      [articleTitle(article.title),article.source,excerptText(article.excerpt),...metadataFor(article).classification.sections].join(" ").toLowerCase().includes(query);
   }).sort((a,b) => Date.parse(b.published) - Date.parse(a.published));
 }
 
