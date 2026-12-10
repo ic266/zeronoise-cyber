@@ -6,7 +6,14 @@ import {refresh} from "../worker/index.js";
 const a={title:"CVE-2026-1234",excerpt:"APT29 observed",url:"https://example.com/a",source:"CISA",publisherAccess:"FREE",topic:"Vulnerabilities",published:"2026-12-09T00:00:00Z"};
 const b={...a,url:"https://example.org/b",source:"Microsoft Security",topic:"Cyber Intel"};
 test("correlation includes excerpt actor identifiers",()=>assert.ok(correlate([a,b]).some(x=>x.identifier==="APT29")));
-test("invalid archive keys rejected",()=>{assert.equal(dayKey("../snapshot"),null);assert.equal(dayKey("2026-02-30"),null);assert.equal(archiveDates().length,30);});
+test("invalid archive keys rejected",()=>{assert.equal(dayKey("../snapshot"),null);assert.equal(dayKey("2026-02-30"),null);});
+test("archive dates respect the UTC start date and 30-day limit",()=>{
+ assert.deepEqual(archiveDates(Date.parse("2026-12-08T23:59:59Z")),[]);
+ assert.deepEqual(archiveDates(Date.parse("2026-12-10T00:00:00Z")),["2026-12-10","2026-12-09"]);
+ const dates=archiveDates(Date.parse("2027-01-08T00:00:00Z"));
+ assert.equal(dates.length,30);
+ assert.equal(dates.at(-1),"2026-12-10");
+});
 test("archive merges and deduplicates",async()=>{let saved;const kv={get:async()=>({items:[a]}),put:async(k,v,o)=>{saved=JSON.parse(v);assert.equal(o.expirationTtl,30*86400);}};await archiveSnapshot(kv,{items:[a,b],updatedAt:a.published},Date.parse(a.published));assert.equal(saved.items.length,2);});
 test("synthesis balances topics",()=>assert.equal(selectEvidence([a,a,a,b],2)[1].topic,b.topic));
 

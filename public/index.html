@@ -13,4 +13,8 @@
 </header>
 <div class="navigation"><nav id="topics" aria-label="Topic filters"></nav></div>
 <main><div class="filters"><label>Snapshot<select id="archive-day"><option value="">Live intelligence</option></select></label><label>Search<input id="search" type="search" placeholder="CVE, headline, source"></label><label>Source<select id="source"><option value="">All sources</option></select></label><label>Report evidence<select id="report-evidence"><option value="">All evidence types</option></select></label><label>Reporting<select id="filter"><option value="">All reporting</option><option>REPORTED</option><option>ALLEGATION</option></select></label><button id="reset">Reset filters</button></div>
-<section id="synthesis" aria-live="polite"></section><div class="feed-heading"><h2>Latest intelligence</h2><span id="count" role="status"></span></div><section id="items" aria-label="News articles"></section><section class="correlations"><h2>Cross-source correlations</h2><div id="correlations"></div></section></main><footer>Reporting is not independent verification. AI-assisted summaries require analyst review.</footer></body></html>
+<section id="synthesis" aria-live="polite"></section><section id="intelligence-feed">
+  <div class="feed-heading"><h2 id="feed-title">Latest intelligence</h2><span id="count" role="status"></span></div>
+  <section id="items" aria-labelledby="feed-title" tabindex="0"></section>
+</section>
+<section id="correlations-panel" class="correlations"><h2>Cross-source correlations</h2><div id="correlations"></div></section></main><footer>Reporting is not independent verification. AI-assisted summaries require analyst review.</footer></body></html>

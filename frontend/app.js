@@ -9,7 +9,13 @@ const topics=["All",...reportTopics];
 let snapshot,evidenceByUrl,selected="All";
 const category=x=>topics.includes(x.topic)&&x.topic!=="All"&&x.topic!=="Other"?x.topic:classifyTopic(x.title+" "+excerptText(x.excerpt));
 function buttons(id,values,current,select){const root=by(id);for(const v of values){const b=make("button",id==="topics"?v.toUpperCase():v,root);b.type="button";b.setAttribute("aria-pressed",String(v===current));b.onclick=()=>{select(v);for(const el of root.children)el.setAttribute("aria-pressed",String(el===b));render();};}}
-buttons("topics",topics,selected,v=>selected=v);
+buttons("topics",topics,selected,v=>{
+ const feed=by("intelligence-feed"),correlations=by("correlations-panel");
+ if(v==="Vulnerabilities"&&feed.previousElementSibling!==correlations)feed.before(correlations);
+ if(v!=="Vulnerabilities"&&feed.nextElementSibling!==correlations)feed.after(correlations);
+ if(v!==selected)by("items").scrollTop=0;
+ selected=v;
+});
 function filtered(){const q=by("search").value.trim().toLowerCase();return snapshot.items.filter(x=>(selected==="All"||category(x)===selected)&&(!by("source").value||x.source===by("source").value)&&(!by("report-evidence").value||evidenceByUrl.get(x.url).label===by("report-evidence").value)&&(!by("filter").value||x.status===by("filter").value)&&[articleTitle(x.title),x.source,excerptText(x.excerpt),category(x)].join(" ").toLowerCase().includes(q)).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));}
 function renderSynthesis(){
  const root=by("synthesis");

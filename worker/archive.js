@@ -1,6 +1,10 @@
 export const archiveDays=30;
+const firstArchiveDay="2026-12-09";
 export function dayKey(day){return typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day+"T00:00:00Z"))&&new Date(day+"T00:00:00Z").toISOString().slice(0,10)===day?"archive:"+day:null;}
-export function archiveDates(now=Date.now()){return Array.from({length:archiveDays},(_,i)=>new Date(now-i*86400000).toISOString().slice(0,10));}
+export function archiveDates(now=Date.now()){
+ return Array.from({length:archiveDays},(_,i)=>new Date(now-i*86400000).toISOString().slice(0,10))
+  .filter(day=>day>=firstArchiveDay);
+}
 export async function archiveSnapshot(kv,snapshot,now=Date.now()){
  const day=new Date(now).toISOString().slice(0,10),key=dayKey(day);
  const prior=await kv.get(key,"json");const map=new Map();
