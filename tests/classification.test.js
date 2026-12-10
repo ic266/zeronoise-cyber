@@ -52,6 +52,13 @@ test("active exploitation requires an affirmative observed statement",()=>{
   ]) {
     assert.ok(!withFacets({...iis,excerpt:text}).facets.threatStatuses.includes("Active exploitation"),text);
   }
+  for (const title of [
+    "Active exploitation of vulnerability affecting Microsoft .NET Framework ASP.NET",
+    "Critical Microsoft flaw under active exploitation",
+    "CISA adds a vulnerability to its Known Exploited Vulnerabilities (KEV) Catalog",
+  ]) {
+    assert.ok(withFacets({...iis,title}).facets.threatStatuses.includes("Active exploitation"),title);
+  }
   const excerpt="The vendor confirmed CVE-2026-12345 was exploited in the wild.";
   const report=withFacets({...iis,excerpt});
   assert.deepEqual(report.facets.threatStatuses,["Active exploitation"]);

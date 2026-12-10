@@ -22,6 +22,8 @@
 
 - Classification engine upgrade. The IIS2Bleed report exposed a headline-only classification rule that missed “Windows flaw,” and the older sidebar vocabulary missed the same report. The upgrade uses normalized publisher categories, headline and excerpt evidence, multiple topic memberships, bounded AI topic review, and separate evidence rules for active exploitation. It reclassifies existing archive records in place and classifies live reports before synthesis. The regression suite covers IIS2Bleed, uncertain status, AI evidence checks, and live and historical storage. See [classification behavior](intelligence-filters.md) and [production verification](deployment.md#confirm-what-readers-see).
 
+- Verified [PR #21](https://github.com/ic266/zeronoise-cyber/pull/21) through the [production deployment](https://github.com/ic266/zeronoise-cyber/actions/runs/48491145850). IIS2Bleed appeared under Vulnerabilities in Live Intelligence and in the December 9 UTC archive. The live review also identified additional affirmative wording used by UK NCSC and CISA. Follow-up regression coverage checks those forms alongside explicitly negated claims.
+
 ## Keeping this log current
 
 For each production change or incident, record the date and time zone, what changed, why, the commit or pull request, what was checked and the observed result. Include a follow-up when the cause or outcome is still unknown. For dashboard-only changes, identify the Worker or Access application and summarize the setting changed. Keep credentials and raw request headers out of the record.
