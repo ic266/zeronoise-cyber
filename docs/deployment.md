@@ -60,6 +60,8 @@ Compare both public timestamps with the refresh response’s `updatedAt`. Allow 
 
 The archive list should respond with JSON without a sign-in. Its dates cover up to 30 UTC calendar days, with December 9, 2026 as the earliest allowed date. To verify a saved day, open it in Snapshot or request `/api/archive?day=YYYY-MM-DD`. A date in the window can have zero saved reports. A date outside the window returns HTTP 400.
 
+After a classification engine release, verify that live and archive reports expose the current `classification.version`, and that the briefing publication time matches the latest successful refresh. For a stored backfill check, list the namespace's `archive:` keys and verify each retained key has metadata `classificationVersion` equal to the release version. Older days are migrated in groups of four after successful refreshes. The public responses also classify legacy records on read.
+
 Health returns HTTP 503 for missing storage, an unavailable or invalid snapshot, or a snapshot older than three hours. With a valid stale snapshot, the intel endpoint can still serve articles with `stale: true`. Health reports feed freshness and failures independently of Gemini, so a healthy feed snapshot can coexist with an unavailable briefing.
 
 The dashboard uses excerpts. Article-level AI summaries, independent confidence assessment and verified paywall detection remain open product limitations. See the [project history](project-history.md) for recorded production observations.

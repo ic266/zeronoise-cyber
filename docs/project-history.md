@@ -18,6 +18,10 @@
 - Restored public archive reads by adding the exact `/api/archive` path to the Cloudflare Access application. The dashboard opened the December 9 UTC snapshot with 191 reports. An unauthenticated manual refresh still went to Cloudflare Access.
 - Set December 9, 2026 UTC as the earliest Snapshot date, within the existing 30-day window. The live archive API returned December 9 and 10 UTC and rejected December 8.
 
+## December 10, 2026 (Eastern time)
+
+- Classification engine upgrade. The IIS2Bleed report exposed a headline-only classification rule that missed “Windows flaw,” and the older sidebar vocabulary missed the same report. The upgrade uses normalized publisher categories, headline and excerpt evidence, multiple topic memberships, bounded AI topic review, and separate evidence rules for active exploitation. It reclassifies existing archive records in place and classifies live reports before synthesis. The regression suite covers IIS2Bleed, uncertain status, AI evidence checks, and live and historical storage. See [classification behavior](intelligence-filters.md) and [production verification](deployment.md#confirm-what-readers-see).
+
 ## Keeping this log current
 
 For each production change or incident, record the date and time zone, what changed, why, the commit or pull request, what was checked and the observed result. Include a follow-up when the cause or outcome is still unknown. For dashboard-only changes, identify the Worker or Access application and summarize the setting changed. Keep credentials and raw request headers out of the record.

@@ -3,8 +3,9 @@ import {collect,feedSources} from "./feeds.js";
 import {correlate,dedupe} from "./intelligence.js";
 import {synthesize,synthesizeWithWorkersAI} from "./gemini.js";
 import {enrich} from "./enrichment.js";
-import {archiveSnapshot,archiveDates,dayKey} from "./archive.js";
+import {archiveSnapshot,archiveDates,backfillArchives,dayKey} from "./archive.js";
 import {sourceDigest} from "./brief.js";
+import {classifyWithAI} from "./classification.js";
 const headers={"content-type":"application/json; charset=utf-8","x-content-type-options":"nosniff","cache-control":"no-store","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'","referrer-policy":"no-referrer"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 export function validSnapshot(x){return !!x&&Number.isFinite(Date.parse(x.updatedAt))&&Array.isArray(x.items)&&Array.isArray(x.failed)&&Array.isArray(x.correlations);}
@@ -29,9 +30,11 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  diagnostics.stage="processing";
  const retained=validSnapshot(previous)?previous.items.filter(x=>failed.includes(x.source)&&Date.parse(x.published)>=now-7*86400000).map(x=>({...x,retained:true})):[];
  const previousByUrl=new Map((validSnapshot(previous)?previous.items:[]).map(item=>[item.url,item]));
- const combined=dedupe([...items,...retained]).filter(x=>feedSources.has(x.source))
+ const classified=dedupe([...items,...retained]).filter(x=>feedSources.has(x.source))
   .sort((a,b)=>b.published.localeCompare(a.published)).slice(0,150).map(item=>withFacets(enrich(item),previousByUrl.get(item.url)));
- if(!combined.length)throw Error("No feed results; preserving cache");
+ if(!classified.length)throw Error("No feed results; preserving cache");
+ diagnostics.stage="classification";
+ const combined=await classifyWithAI(classified,env.AI);
  diagnostics.stage="synthesis";
  const geminiKey=env.GEMINI_API_KEY||env.Gemini_API_key;
  const synthesisEnv=geminiKey===env.GEMINI_API_KEY?env:{...env,GEMINI_API_KEY:geminiKey};
@@ -55,6 +58,7 @@ export async function refresh(env,{collectFn=collect,synthesizeFn=synthesize,now
  diagnostics.stage="kv_write";
  await env.NEWS_KV.put("snapshot",JSON.stringify(snapshot));
  try{await archiveSnapshot(env.NEWS_KV,snapshot,now);}catch{console.warn("Archive write unavailable");}
+ try{diagnostics.backfill=await backfillArchives(env.NEWS_KV,now);}catch{console.warn("Archive backfill unavailable");}
  diagnostics.stage="complete";
  return snapshot;
 }
@@ -107,7 +111,7 @@ export default {
  if(!env.NEWS_KV)return json({error:"Intelligence storage not configured"},503);
  try{
  const params=new URL(request.url).searchParams;
- if(path==="/api/archive"){const day=params.get("day");if(!day)return json({days:archiveDates()});const key=dayKey(day);if(!key||!archiveDates().includes(day))return json({error:"Invalid archive date"},400);const record=await env.NEWS_KV.get(key,"json");return record?json({...record,items:(record.items??[]).filter(item=>feedSources.has(item.source))}):json({day,items:[]});}
+ if(path==="/api/archive"){const day=params.get("day");if(!day)return json({days:archiveDates()});const key=dayKey(day);if(!key||!archiveDates().includes(day))return json({error:"Invalid archive date"},400);const record=await env.NEWS_KV.get(key,"json");return record?json({...record,items:(record.items??[]).filter(item=>feedSources.has(item.source)).map(item=>withFacets(item))}):json({day,items:[]});}
  const snapshot=await env.NEWS_KV.get("snapshot","json");
  if(!validSnapshot(snapshot))return json({error:"Awaiting first valid scheduled refresh"},503);
  const stale=Date.now()-Date.parse(snapshot.updatedAt)>3*3600000;
@@ -115,7 +119,7 @@ export default {
  if(path==="/api/health")return json({status:stale?"stale":failed.length?"degraded":"ready",updatedAt:snapshot.updatedAt,failed},stale?503:200);
  // Older snapshots may still contain private cached briefs.
  const {briefs,...publicSnapshot}=snapshot;
- const items=snapshot.items.filter(item=>feedSources.has(item.source));
+ const items=snapshot.items.filter(item=>feedSources.has(item.source)).map(item=>withFacets(item));
  return json({...publicSnapshot,items,failed,sources:snapshot.sources?.filter(entry=>feedSources.has(entry.source)),
   correlations:correlate(items),synthesis:currentSynthesis(snapshot.synthesis,items,snapshot.updatedAt),stale});
  }catch{return json({error:"Intelligence temporarily unavailable"},503);}

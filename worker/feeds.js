@@ -1,7 +1,8 @@
 import {XMLParser, XMLValidator} from "fast-xml-parser";
-import {clean,safeUrl,topic,classify,dedupe} from "./intelligence.js";
+import {clean,safeUrl,classify,dedupe} from "./intelligence.js";
 
 import {feeds} from "./sources.js";
+import {publisherTags} from "../frontend/topics.js";
 export {feeds,feedSources} from "./sources.js";
 const parser=new XMLParser({ignoreAttributes:false,processEntities:false,parseTagValue:false});
 const list=x=>Array.isArray(x)?x:x?[x]:[];
@@ -40,7 +41,10 @@ export function parseFeed(raw,source,now=Date.now()){
  const rights=x["schema:isAccessibleForFree"];const access=scalar(rights).trim().toLowerCase();
  const publisherAccess=access==="true"?"FREE":access==="false"?"PAYWALLED":"UNKNOWN";
  const excerpt=clean(scalar(x.description??x.summary),700);
- return {publisherAccess,source,title,url:link,published:date.toISOString(),excerpt,topic:topic(title),status:classify(title),confidence:"UNVERIFIED",paywall:"UNKNOWN"};
+ const tags=publisherTags([x.category,x["dc:subject"],x["media:category"]].flatMap(list).slice(0,30)
+  .map(value=>value?.["@_term"]??scalar(value)));
+ return {publisherAccess,publisherTags:tags,source,title,url:link,published:date.toISOString(),excerpt,
+  status:classify(title),confidence:"UNVERIFIED",paywall:"UNKNOWN"};
  }).filter(Boolean);
  if(!items.length)throw Error("No valid entries");
  return items.sort((a,b)=>b.published.localeCompare(a.published)).slice(0,25);
