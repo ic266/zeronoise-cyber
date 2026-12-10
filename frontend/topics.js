@@ -1,7 +1,7 @@
 import {excerptText} from "./excerpts.js";
 
 export const reportTopics = ["Threats & Breaches","Cyber Intel","Vulnerabilities","Investigations","Enterprise Sec","Policy & Privacy","Other"];
-export const classificationVersion = 2;
+export const classificationVersion = 3;
 
 const vulnerability = /\b(?:CVE-\d{4}-\d{4,}|CVSS(?:\s+v?[234](?:\.\d)?)?\s*(?:base\s+)?(?:score\s*)?(?:of\s+|[:=]\s*)?\d+(?:\.\d+)?\b|vulnerabilit(?:y|ies)|(?:zero|0)[- ]day|patch tuesday|security (?:update|patch|advisory|flaw)s?|(?:[\d.]+-rated|Windows|Linux|software|firmware|authentication|security|memory corruption) (?:flaws?|bugs?)|patch(?:es|ed|ing)? (?:your |an? |the )?(?:critical |security )?(?:flaw|bug|Microsoft IIS servers?)|remote code execution (?:flaw|bug))\b/i;
 const reportRules = [
@@ -18,7 +18,7 @@ export const topicRules = {
   "Vulnerabilities": vulnerability,
   "Data breaches": /\b(?:data breach(?:es)?|breached data|stolen customer data|data leaks?)\b/i,
   "Espionage": /\b(?:cyberespionage|espionage|spying)\b/i,
-  "AI security": /\b(?:AI security|prompt injection|AI[- ]powered (?:cyber)?attacks?|AI[- ]driven attackers?|AI models? security)\b/i,
+  "AI security": /\b(?:AI security|prompt[- ]injection|AI[- ]powered (?:cyber)?attacks?|AI[- ]driven attackers?|AI models? security)\b/i,
   "Geopolitics": /\b(?:geopolitic\w*|cyber sanctions|diplomatic tensions)\b/i,
 };
 const tags = {

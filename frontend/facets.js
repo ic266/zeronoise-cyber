@@ -21,7 +21,7 @@ const rules = {
     "Technology": /\b(?:tech(?:nology)? (?:sector|companies|company|firm)|software (?:vendors?|companies))\b/i,
   },
   threatStatuses: {
-    "Active exploitation": /\b(?:actively exploit(?:ed|ing)|exploit(?:ed|ing) in the wild|active exploitation (?:was |is |has been )?(?:observed|confirmed|detected|documented)|(?:confirmed|observed|detected|documented) active exploitation|(?:added|adds|listed|lists) [^.;!?]{0,100}?(?:to|in) (?:the |its )?(?:known exploited vulnerabilities|KEV) catalog)\b/i,
+    "Active exploitation": /(?:^active exploitation of\b|\b(?:under active exploitation|evidence of active exploitation|actively exploit(?:ed|ing)|exploit(?:ed|ing) in the wild|active exploitation (?:was |is |has been )?(?:observed|confirmed|detected|documented)|(?:confirmed|observed|detected|documented) active exploitation|(?:added|adds|listed|lists) [^.;!?]{0,100}?(?:to|in) (?:the |its )?(?:known exploited vulnerabilities(?: \(KEV\))?|KEV) catalog)\b)/i,
     "Emerging threat": /\b(?:emerging threat|new (?:malware|ransomware) (?:campaign|strain|variant))\b/i,
     "Disclosed vulnerability": /\b(?:disclosed (?:a |the )?vulnerabilit(?:y|ies)|vulnerabilit(?:y|ies) (?:was |were )?disclosed|security advisory for CVE-)\b/i,
     "Mitigated": /\b(?:attack (?:was |has been )?mitigated|exploitation (?:was |has been )?blocked|incident (?:was |has been )?contained)\b/i,
@@ -52,9 +52,10 @@ function activeExploitation(article,pattern) {
   const uncertainty = /\b(?:no|none|neither|not|never|without|yet to be|whether|if|can|could|may|might|would|potential(?:ly)?|suspect\w*|unconfirm\w*|alleg\w*|claims?|reports? of|simulation|proof[- ]of[- ]concept|PoC|lab(?:oratory)?|demo(?:nstrat\w*)?|test environment|unknown|unverified|denied|ruled out|false|unclear|uncertain|no evidence)\b/i;
   for (const field of ["title","excerpt"]) {
     const clauses = normalizedText(article[field]).split(/[;!?]|[.]\s+|\b(?:but|however|whereas)\b/i);
-    for (const clause of clauses) {
+    for (const raw of clauses) {
+      const clause = raw.trim();
       if (pattern.test(clause) && !uncertainty.test(clause)) {
-        return {label:"Active exploitation",field,quote:clause.trim(),method:"rules",confidence:"source-reported"};
+        return {label:"Active exploitation",field,quote:clause,method:"rules",confidence:"source-reported"};
       }
     }
   }
